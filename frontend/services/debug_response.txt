@@ -1,0 +1,8 @@
+<br />
+<b>Warning</b>:  Undefined array key "role_name" in <b>C:\xampp\htdocs\SFNO\backend\helpers\JwtHelper.php</b> on line <b>23</b><br />
+<br />
+<b>Fatal error</b>:  Uncaught Error: Class &quot;Firebase\JWT\JWT&quot; not found in C:\xampp\htdocs\SFNO\backend\helpers\JwtHelper.php:32
+Stack trace:
+#0 C:\xampp\htdocs\SFNO\backend\api\auth\login.php(71): JwtHelper::generateToken(Array)
+#1 {main}
+  thrown in <b>C:\xampp\htdocs\SFNO\backend\helpers\JwtHelper.php</b> on line <b>32</b><br />
