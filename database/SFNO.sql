@@ -1,423 +1,287 @@
-# Project: Smart Farm Network Observatory Software(SFNO)
+-- SFNO Database Schema Synchronization & Integration
+-- Target: MySQL 8.0+ / PHP 8 Backend Integration
+-- Author: Tousar
+-- Description: Complete synchronized schema covering RBAC, Assets, Telemetry, Alerts, RF Imports, Reports, Audit Logs, and API Clients.
 
-# Team 2 Members: 1 Cayden Hearne, 2.Muntasir Mamun 3.Simon Gawar, 4.Tousar Mohammed
-# Author:Simon Gawar
+SET NAMES utf8mb4;
+SET FOREIGN_KEY_CHECKS = 0;
 
-#  Backend Functional Requirements Implementation
-
-# CREATE DATABASE SFNO;
-
-# Roles Table
-
-CREATE TABLE roles (
-    role_id BIGINT PRIMARY KEY AUTO_INCREMENT,
-    role_name VARCHAR(50) NOT NULL UNIQUE,
-    description TEXT
-);
-
-# Users Table
-
-CREATE TABLE users (
-    user_id BIGINT PRIMARY KEY AUTO_INCREMENT,
-    first_name VARCHAR(100) NOT NULL,
-    last_name VARCHAR(100) NOT NULL,
-    email VARCHAR(150) NOT NULL UNIQUE,
-    password_hash VARCHAR(255) NOT NULL,
-    role_id BIGINT NOT NULL,
-    is_active BOOLEAN DEFAULT TRUE,
-    last_login TIMESTAMP NULL,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_user_role FOREIGN KEY (role_id) REFERENCES roles(role_id)
-);
-
-# Permissions Table
-
-CREATE TABLE permissions (
-    permission_id BIGINT PRIMARY KEY AUTO_INCREMENT,
-    permission_name VARCHAR(100) UNIQUE NOT NULL,
-    description TEXT
-);
-
-
-# Role Permissions Table
-
-CREATE TABLE role_permissions (
-    role_id BIGINT NOT NULL,
-    permission_id BIGINT NOT NULL,
-    PRIMARY KEY(role_id, permission_id),
-    FOREIGN KEY(role_id)REFERENCES roles(role_id),
-    FOREIGN KEY(permission_id)REFERENCES permissions(permission_id)
-);
-
-
-# Asset Categories Table
-
-CREATE TABLE asset_categories (
-    category_id BIGINT PRIMARY KEY AUTO_INCREMENT,
-    category_name VARCHAR(100) NOT NULL UNIQUE,
-    description TEXT
-);
-
-# Assets Table
-
-CREATE TABLE assets (
-    asset_id BIGINT PRIMARY KEY AUTO_INCREMENT,
-    asset_code VARCHAR(100) UNIQUE NOT NULL,
-    asset_name VARCHAR(150) NOT NULL,
-    category_id BIGINT NOT NULL,
-    manufacturer VARCHAR(100),
-    model VARCHAR(100),
-    firmware_version VARCHAR(50),
-    serial_number VARCHAR(100),
-    status ENUM('ONLINE','OFFLINE','DEGRADED') DEFAULT 'ONLINE',
-    installation_date DATE,
-    latitude DECIMAL(10,7),
-    longitude DECIMAL(10,7),
-    asset_type VARCHAR(100),
-    protocol VARCHAR(50),
-    ip_address VARCHAR(50),
-    gps_coordinates VARCHAR(100),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY(category_id) REFERENCES asset_categories(category_id)
-);
-
-# telemetry_metrics Table
-
-CREATE TABLE telemetry_metrics (
-    metric_id BIGINT PRIMARY KEY AUTO_INCREMENT,
-    metric_name VARCHAR(100) UNIQUE NOT NULL,
-    unit VARCHAR(30),
-    data_type VARCHAR(20),
-    minimum_value DECIMAL(12,4),
-    maximum_value DECIMAL(12,4),
-    description TEXT
-);
-
-# ALT  telemetry_records Table
-
-CREATE TABLE telemetry_records (
-    telemetry_id BIGINT PRIMARY KEY AUTO_INCREMENT,
-    asset_id BIGINT NOT NULL,
-    metric_id BIGINT NOT NULL,
-    metric_value DECIMAL(12,4) NOT NULL,
-    source_system VARCHAR(100),
-    quality_flag ENUM(
-    'VALID',
-    'INVALID',
-    'SUSPECT'
-),
-    device_timestamp TIMESTAMP,
-    ingestion_timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY(asset_id) REFERENCES assets(asset_id),
-    FOREIGN KEY(metric_id) REFERENCES telemetry_metrics(metric_id)
-);
-
-# Alert Rules Table
-
-CREATE TABLE alert_rules (
-    rule_id BIGINT PRIMARY KEY AUTO_INCREMENT,
-
-    metric_id BIGINT NOT NULL,
-
-    rule_name VARCHAR(150) NOT NULL,
-
-    threshold_value DECIMAL(12,4) NOT NULL,
-
-    operator ENUM(
-        '>',
-        '<',
-        '>=',
-        '<=',
-        '=',
-        '!='
-    ) NOT NULL,
-
-    severity ENUM(
-        'CRITICAL',
-        'WARNING',
-        'INFO'
-    ) NOT NULL DEFAULT 'WARNING',
-
-    notification_channel ENUM(
-        'EMAIL',
-        'SMS',
-        'DASHBOARD'
-    ) NOT NULL DEFAULT 'DASHBOARD',
-
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
-    FOREIGN KEY (metric_id)
-        REFERENCES telemetry_metrics(metric_id)
-);
-
-
-# alert Table
-
-CREATE TABLE alerts (
-    alert_id BIGINT PRIMARY KEY AUTO_INCREMENT,
-    asset_id BIGINT NOT NULL,
-    rule_id BIGINT,
-    severity ENUM(
-        'CRITICAL',
-        'WARNING',
-        'INFO'
-    ),
-    alert_title VARCHAR(200),
-    alert_message TEXT,
-    status ENUM(
-        'OPEN',
-        'ACKNOWLEDGED',
-        'CLOSED'
-    ) DEFAULT 'OPEN',
-    closed_at TIMESTAMP NULL,
-    resolved_by BIGINT NULL,
-    generated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    acknowledged_at TIMESTAMP NULL,
-    acknowledged_by BIGINT NULL,
-    FOREIGN KEY(asset_id)
-        REFERENCES assets(asset_id),
-        FOREIGN KEY(rule_id)
-        REFERENCES alert_rules(rule_id),
-        FOREIGN KEY(acknowledged_by)
-        REFERENCES users(user_id)
-);
-
-
-# Alert History Table
-
-CREATE TABLE alert_history (
-    history_id BIGINT PRIMARY KEY AUTO_INCREMENT,
-    alert_id BIGINT NOT NULL,
-    changed_by BIGINT NOT NULL,
-    old_status VARCHAR(30),
-    new_status VARCHAR(30),
-    change_timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY(alert_id) REFERENCES alerts(alert_id),
-    FOREIGN KEY(changed_by) REFERENCES users(user_id)
-);
-
-
-# rf_imports Table
-
-CREATE TABLE rf_imports (
-    import_id BIGINT PRIMARY KEY AUTO_INCREMENT,
-    uploaded_by BIGINT NOT NULL,
-    file_name VARCHAR(255),
-    upload_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    total_records INT DEFAULT 0,
-    accepted_records INT DEFAULT 0,
-    rejected_records INT DEFAULT 0,
-    FOREIGN KEY(uploaded_by) REFERENCES users(user_id)
-);
-
-# rf_measurements Table
-
-CREATE TABLE rf_measurements (
-    measurement_id BIGINT PRIMARY KEY AUTO_INCREMENT,
-    import_id BIGINT NOT NULL,
-    latitude DECIMAL(10,7),
-    longitude DECIMAL(10,7),
-    rsrp DECIMAL(10,2),
-    sinr DECIMAL(10,2),
-    recorded_at TIMESTAMP,
-    FOREIGN KEY(import_id) REFERENCES rf_imports(import_id)
-);
-
-
-# RF Reporting Table
-
-CREATE TABLE reports (
-    report_id BIGINT PRIMARY KEY AUTO_INCREMENT,
-    report_name VARCHAR(200),
-    report_type ENUM(
-    'UPTIME',
-    'HEALTH',
-    'UTILIZATION',
-    'SURVEY',
-    'CUSTOM'
-    ),
-    generated_by BIGINT,
-    generated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    file_path VARCHAR(500),
-    FOREIGN KEY(generated_by) REFERENCES users(user_id)
-);
-
-
-# Audit Logging Table
-
-CREATE TABLE audit_logs (
-log_id BIGINT PRIMARY KEY AUTO_INCREMENT,
-user_id BIGINT,
-action VARCHAR(200),
-entity_name VARCHAR(100),
-entity_id BIGINT,
-ip_address VARCHAR(50),
-
-action_timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-FOREIGN KEY(user_id) REFERENCES users(user_id)
-);
-
-
-# API Clients Table
-
-CREATE TABLE api_clients (
-    client_id BIGINT PRIMARY KEY AUTO_INCREMENT,
-    client_name VARCHAR(150) NOT NULL,
-    api_key VARCHAR(255) UNIQUE NOT NULL,
-    is_active BOOLEAN DEFAULT TRUE,
+-- ============================================================================
+-- 1. Roles, Users, Permissions, Role Permissions
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS roles (
+    role_id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(50) NOT NULL UNIQUE,
+    description TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-# API Logs Table
+CREATE TABLE IF NOT EXISTS users (
+    user_id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) NOT NULL UNIQUE,
+    email VARCHAR(100) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    role_id INT NOT NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_user_role FOREIGN KEY (role_id) REFERENCES roles(role_id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE api_logs (
-    log_id BIGINT PRIMARY KEY AUTO_INCREMENT,
-    client_id BIGINT,
-    endpoint VARCHAR(255),
-    request_method VARCHAR(10),
-    response_code INT,
-    request_timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY(client_id) REFERENCES api_clients(client_id)
-);
+CREATE TABLE IF NOT EXISTS permissions (
+    permission_id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE,
+    slug VARCHAR(100) NOT NULL UNIQUE,
+    description TEXT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-# Indexes 
+CREATE TABLE IF NOT EXISTS role_permissions (
+    role_id INT NOT NULL,
+    permission_id INT NOT NULL,
+    PRIMARY KEY (role_id, permission_id),
+    CONSTRAINT fk_rp_role FOREIGN KEY (role_id) REFERENCES roles(role_id) ON DELETE CASCADE,
+    CONSTRAINT fk_rp_permission FOREIGN KEY (permission_id) REFERENCES permissions(permission_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-/* =====================================================
-   USERS
-   ===================================================== */
+-- ============================================================================
+-- 2. Asset Categories & Assets (Synchronized with Asset PHP Model)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS asset_categories (
+    category_id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE,
+    description TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-/*
- * Not needed because UNIQUE(email)
- * automatically creates an index.
- */
+CREATE TABLE IF NOT EXISTS assets (
+    asset_id INT AUTO_INCREMENT PRIMARY KEY,
+    category_id INT NOT NULL,
+    name VARCHAR(150) NOT NULL,
+    identifier VARCHAR(100) NOT NULL UNIQUE, -- MAC address, Serial Number (Peplink, MikroTik, RF, Gateways)
+    source_type VARCHAR(50) DEFAULT 'GATEWAY', -- 'PEPLINK', 'MIKROTIK', 'RF_EQUIPMENT', 'GATEWAY', 'EXTERNAL'
+    ip_address VARCHAR(45) DEFAULT NULL,
+    location VARCHAR(255) DEFAULT NULL,
+    status VARCHAR(50) NOT NULL DEFAULT 'ACTIVE',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_asset_category FOREIGN KEY (category_id) REFERENCES asset_categories(category_id) ON DELETE RESTRICT,
+    INDEX idx_asset_identifier (identifier),
+    INDEX idx_asset_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-/* =====================================================
-   ASSETS
-   ===================================================== */
+-- ============================================================================
+-- 3. Telemetry Metrics & Telemetry Records
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS telemetry_metrics (
+    metric_id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE,
+    code VARCHAR(50) NOT NULL UNIQUE,
+    unit VARCHAR(20) NOT NULL,
+    description TEXT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE INDEX idx_assets_status
-ON assets(status);
+CREATE TABLE IF NOT EXISTS telemetry_records (
+    record_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    asset_id INT NOT NULL,
+    metric_id INT NOT NULL,
+    value DOUBLE NOT NULL,
+    raw_payload JSON DEFAULT NULL,
+    recorded_at DATETIME NOT NULL,
+    ingested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_telemetry_asset FOREIGN KEY (asset_id) REFERENCES assets(asset_id) ON DELETE CASCADE,
+    CONSTRAINT fk_telemetry_metric FOREIGN KEY (metric_id) REFERENCES telemetry_metrics(metric_id) ON DELETE RESTRICT,
+    INDEX idx_telemetry_asset_time (asset_id, recorded_at),
+    INDEX idx_telemetry_metric_time (metric_id, recorded_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE INDEX idx_assets_category
-ON assets(category_id);
+-- ============================================================================
+-- 4. Alert Rules, Alerts, & Alert History (Synchronized with Alert PHP Endpoints)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS alert_rules (
+    rule_id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(150) NOT NULL,
+    metric_id INT NOT NULL,
+    operator VARCHAR(20) NOT NULL, -- '>', '<', '>=', '<=', '=', '!='
+    threshold DOUBLE NOT NULL,
+    severity VARCHAR(50) NOT NULL DEFAULT 'WARNING', -- 'INFO', 'WARNING', 'CRITICAL'
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_rule_metric FOREIGN KEY (metric_id) REFERENCES telemetry_metrics(metric_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-/* =====================================================
-   TELEMETRY RECORDS
-   ===================================================== */
+CREATE TABLE IF NOT EXISTS alerts (
+    alert_id INT AUTO_INCREMENT PRIMARY KEY,
+    rule_id INT DEFAULT NULL,
+    asset_id INT NOT NULL,
+    title VARCHAR(200) DEFAULT NULL,
+    message TEXT,
+    status VARCHAR(50) NOT NULL DEFAULT 'ACTIVE', -- 'ACTIVE', 'ACKNOWLEDGED', 'CLOSED'
+    severity VARCHAR(50) NOT NULL DEFAULT 'CRITICAL', -- 'INFO', 'WARNING', 'CRITICAL'
+    acknowledged_at DATETIME DEFAULT NULL,
+    acknowledged_by INT DEFAULT NULL,
+    closed_at DATETIME DEFAULT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_alert_rule FOREIGN KEY (rule_id) REFERENCES alert_rules(rule_id) ON DELETE SET NULL,
+    CONSTRAINT fk_alert_asset FOREIGN KEY (asset_id) REFERENCES assets(asset_id) ON DELETE CASCADE,
+    CONSTRAINT fk_alert_user FOREIGN KEY (acknowledged_by) REFERENCES users(user_id) ON DELETE SET NULL,
+    INDEX idx_alert_status_severity (status, severity),
+    INDEX idx_alert_asset (asset_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE INDEX idx_asset_time
-ON telemetry_records(asset_id, ingestion_timestamp);
+CREATE TABLE IF NOT EXISTS alert_history (
+    history_id INT AUTO_INCREMENT PRIMARY KEY,
+    alert_id INT NOT NULL,
+    previous_status VARCHAR(50) DEFAULT NULL,
+    new_status VARCHAR(50) NOT NULL,
+    previous_severity VARCHAR(50) DEFAULT NULL,
+    new_severity VARCHAR(50) DEFAULT NULL,
+    changed_by INT DEFAULT NULL,
+    notes TEXT,
+    changed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_history_alert FOREIGN KEY (alert_id) REFERENCES alerts(alert_id) ON DELETE CASCADE,
+    CONSTRAINT fk_history_user FOREIGN KEY (changed_by) REFERENCES users(user_id) ON DELETE SET NULL,
+    INDEX idx_history_alert (alert_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE INDEX idx_metric_time
-ON telemetry_records(metric_id, ingestion_timestamp);
+-- ============================================================================
+-- 5. RF Imports & RF Measurements
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS rf_imports (
+    import_id INT AUTO_INCREMENT PRIMARY KEY,
+    asset_id INT DEFAULT NULL,
+    source_type VARCHAR(50) NOT NULL, -- 'RF_EQUIPMENT', 'SPECTRUM_ANALYZER', 'GATEWAY'
+    filename VARCHAR(255) NOT NULL,
+    record_count INT DEFAULT 0,
+    status VARCHAR(50) DEFAULT 'COMPLETED',
+    imported_by INT DEFAULT NULL,
+    imported_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_rf_import_asset FOREIGN KEY (asset_id) REFERENCES assets(asset_id) ON DELETE SET NULL,
+    CONSTRAINT fk_rf_import_user FOREIGN KEY (imported_by) REFERENCES users(user_id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE INDEX idx_telemetry_source
-ON telemetry_records(source_system);
+CREATE TABLE IF NOT EXISTS rf_measurements (
+    measurement_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    import_id INT NOT NULL,
+    asset_id INT DEFAULT NULL,
+    frequency_mhz DOUBLE NOT NULL,
+    power_dbm DOUBLE NOT NULL,
+    noise_floor_dbm DOUBLE DEFAULT NULL,
+    snr_db DOUBLE DEFAULT NULL,
+    measured_at DATETIME NOT NULL,
+    CONSTRAINT fk_rf_measurement_import FOREIGN KEY (import_id) REFERENCES rf_imports(import_id) ON DELETE CASCADE,
+    CONSTRAINT fk_rf_measurement_asset FOREIGN KEY (asset_id) REFERENCES assets(asset_id) ON DELETE SET NULL,
+    INDEX idx_rf_measured_at (measured_at),
+    INDEX idx_rf_frequency (frequency_mhz)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-/* =====================================================
-   ALERT RULES
-   ===================================================== */
+-- ============================================================================
+-- 6. Reports (Dompdf Integration)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS reports (
+    report_id INT AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(150) NOT NULL,
+    report_type VARCHAR(50) NOT NULL, -- 'TELEMETRY', 'ALERTS', 'RF_SUMMARY', 'AUDIT'
+    file_path VARCHAR(255) NOT NULL,
+    parameters JSON DEFAULT NULL,
+    generated_by INT DEFAULT NULL,
+    generated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_report_user FOREIGN KEY (generated_by) REFERENCES users(user_id) ON DELETE SET NULL,
+    INDEX idx_report_type_date (report_type, generated_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE INDEX idx_alert_rules_metric
-ON alert_rules(metric_id);
+-- ============================================================================
+-- 7. Audit Logs
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS audit_logs (
+    log_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT DEFAULT NULL,
+    action VARCHAR(100) NOT NULL,
+    entity_type VARCHAR(50) DEFAULT NULL,
+    entity_id INT DEFAULT NULL,
+    details TEXT,
+    ip_address VARCHAR(45) DEFAULT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_audit_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE SET NULL,
+    INDEX idx_audit_user_time (user_id, created_at),
+    INDEX idx_audit_entity (entity_type, entity_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE INDEX idx_alert_rules_active
-ON alert_rules(is_active);
+-- ============================================================================
+-- 8. API Clients & API Logs (Telemetry Ingestion & External Sources)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS api_clients (
+    client_id INT AUTO_INCREMENT PRIMARY KEY,
+    client_name VARCHAR(100) NOT NULL,
+    source_type VARCHAR(50) NOT NULL DEFAULT 'EXTERNAL', -- 'PEPLINK', 'MIKROTIK', 'GATEWAY', 'EXTERNAL'
+    api_key VARCHAR(64) NOT NULL UNIQUE,
+    secret_hash VARCHAR(255) NOT NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    last_used_at DATETIME DEFAULT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-/* =====================================================
-   ALERTS
-   ===================================================== */
+CREATE TABLE IF NOT EXISTS api_logs (
+    api_log_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    client_id INT DEFAULT NULL,
+    user_id INT DEFAULT NULL,
+    endpoint VARCHAR(255) NOT NULL,
+    method VARCHAR(10) NOT NULL,
+    response_code INT NOT NULL,
+    execution_time_ms INT DEFAULT NULL,
+    ip_address VARCHAR(45) DEFAULT NULL,
+    requested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_apilog_client FOREIGN KEY (client_id) REFERENCES api_clients(client_id) ON DELETE SET NULL,
+    CONSTRAINT fk_apilog_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE SET NULL,
+    INDEX idx_apilog_requested (requested_at),
+    INDEX idx_apilog_client (client_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE INDEX idx_alerts_status
-ON alerts(status);
+-- ============================================================================
+-- 9. Automated Alert History Trigger & Reporting Views
+-- ============================================================================
+DROP TRIGGER IF EXISTS trg_alerts_after_update;
+DELIMITER //
+CREATE TRIGGER trg_alerts_after_update
+AFTER UPDATE ON alerts
+FOR EACH ROW
+BEGIN
+    IF OLD.status <> NEW.status OR OLD.severity <> NEW.severity THEN
+        INSERT INTO alert_history (
+            alert_id,
+            previous_status,
+            new_status,
+            previous_severity,
+            new_severity,
+            changed_by
+        ) VALUES (
+            NEW.alert_id,
+            OLD.status,
+            NEW.status,
+            OLD.severity,
+            NEW.severity,
+            NEW.acknowledged_by
+        );
+    END IF;
+END //
+DELIMITER ;
 
-CREATE INDEX idx_alerts_severity
-ON alerts(severity);
+CREATE OR REPLACE VIEW vw_active_alerts_summary AS
+SELECT 
+    a.alert_id,
+    a.status,
+    a.severity,
+    a.created_at,
+    a.acknowledged_at,
+    ast.name AS asset_name,
+    ast.identifier AS asset_identifier,
+    ast.source_type,
+    ar.name AS rule_name,
+    u.username AS acknowledged_by_user
+FROM alerts a
+JOIN assets ast ON a.asset_id = ast.asset_id
+LEFT JOIN alert_rules ar ON a.rule_id = ar.rule_id
+LEFT JOIN users u ON a.acknowledged_by = u.user_id
+WHERE a.status <> 'CLOSED';
 
-CREATE INDEX idx_alert_asset
-ON alerts(asset_id);
-
-CREATE INDEX idx_alert_rule
-ON alerts(rule_id);
-
-CREATE INDEX idx_alert_generated
-ON alerts(generated_at);
-
-/* =====================================================
-   ALERT HISTORY
-   ===================================================== */
-
-CREATE INDEX idx_alert_history_alert
-ON alert_history(alert_id);
-
-CREATE INDEX idx_alert_history_date
-ON alert_history(change_timestamp);
-
-/* =====================================================
-   RF IMPORTS
-   ===================================================== */
-
-CREATE INDEX idx_rf_import_date
-ON rf_imports(upload_date);
-
-CREATE INDEX idx_rf_import_user
-ON rf_imports(uploaded_by);
-
-/* =====================================================
-   RF MEASUREMENTS
-   ===================================================== */
-
-CREATE INDEX idx_rf_import_measurements
-ON rf_measurements(import_id);
-
-CREATE INDEX idx_rf_recorded
-ON rf_measurements(recorded_at);
-
-/* =====================================================
-   REPORTS
-   ===================================================== */
-
-CREATE INDEX idx_reports_date
-ON reports(generated_at);
-
-CREATE INDEX idx_reports_type
-ON reports(report_type);
-
-/* =====================================================
-   AUDIT LOGS
-   ===================================================== */
-
-CREATE INDEX idx_audit_date
-ON audit_logs(action_timestamp);
-
-CREATE INDEX idx_audit_user
-ON audit_logs(user_id);
-
-CREATE INDEX idx_audit_entity
-ON audit_logs(entity_name, entity_id);
-
-/* =====================================================
-   API CLIENTS
-   ===================================================== */
-
-/*
- * api_key already has a UNIQUE constraint,
- * therefore MySQL automatically creates an index.
- */
-
-/* =====================================================
-   API LOGS
-   ===================================================== */
-
-CREATE INDEX idx_api_logs_client
-ON api_logs(client_id);
-
-CREATE INDEX idx_api_logs_date
-ON api_logs(request_timestamp);
-
-CREATE INDEX idx_api_logs_endpoint
-ON api_logs(endpoint);
+SET FOREIGN_KEY_CHECKS = 1;
