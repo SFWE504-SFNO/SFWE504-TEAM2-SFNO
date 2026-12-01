@@ -2,172 +2,29 @@
 # Author: Simon Gawar
 # Date: 2026-11-03
 
-require_once '../autoload.php';
+/*
+| Alert engine (run every 5 minutes)
+|
+|   php cron/checkAlerts.php            (from the backend folder)
+|   C:\xampp\php\php.exe C:\xampp\htdocs\SFNO\backend\cron\checkAlerts.php   (Windows Task Scheduler)
+|   Linux/macOS cron: see the crontab line below this comment
+|
+| Checks the latest value of every asset/metric against the active alert
+| rules and opens an alert when a rule is broken. An asset never gets a
+| second open alert for the same rule. Ingest endpoints already check new
+| readings straight away; this job is the safety net.
+*/
 
-try {
+// crontab:  */5 * * * * php /path/to/backend/cron/checkAlerts.php
 
-    $conn = (new Database())->connect();
+require_once __DIR__ . '/../autoload.php';
 
-    $sql = "
-    SELECT
-        tr.telemetry_id,
-        tr.asset_id,
-        tr.metric_id,
-        tr.metric_value,
-        tr.device_timestamp,
-        tr.ingestion_timestamp,
+$conn = (new Database())->connect();
 
-        ar.rule_id,
-        ar.rule_name,
-        ar.threshold_value,
-        ar.operator,
-        ar.severity,
-        ar.notification_channel
+$created = AlertEngine::evaluateLatest($conn);
 
-    FROM telemetry_records tr
-
-    INNER JOIN alert_rules ar
-        ON tr.metric_id = ar.metric_id
-
-    WHERE ar.is_active = TRUE
-    ";
-
-    $records = $conn
-        ->query($sql)
-        ->fetchAll(PDO::FETCH_ASSOC);
-
-    foreach ($records as $record) {
-
-        $triggerAlert = false;
-
-        switch ($record['operator']) {
-
-            case '>':
-                $triggerAlert =
-                    $record['metric_value'] >
-                    $record['threshold_value'];
-                break;
-
-            case '<':
-                $triggerAlert =
-                    $record['metric_value'] <
-                    $record['threshold_value'];
-                break;
-
-            case '>=':
-                $triggerAlert =
-                    $record['metric_value'] >=
-                    $record['threshold_value'];
-                break;
-
-            case '<=':
-                $triggerAlert =
-                    $record['metric_value'] <=
-                    $record['threshold_value'];
-                break;
-
-            case '=':
-                $triggerAlert =
-                    $record['metric_value'] ==
-                    $record['threshold_value'];
-                break;
-
-            case '!=':
-                $triggerAlert =
-                    $record['metric_value'] !=
-                    $record['threshold_value'];
-                break;
-
-            default:
-                $triggerAlert = false;
-                break;
-        }
-
-        if (!$triggerAlert) {
-            continue;
-        }
-
-        /*
-         * Prevent duplicate OPEN alerts
-         */
-
-        $checkSql = "
-        SELECT alert_id
-        FROM alerts
-        WHERE asset_id = :asset_id
-          AND rule_id = :rule_id
-          AND status = 'OPEN'
-        LIMIT 1
-        ";
-
-        $checkStmt = $conn->prepare($checkSql);
-
-        $checkStmt->execute([
-            ':asset_id' => $record['asset_id'],
-            ':rule_id'  => $record['rule_id']
-        ]);
-
-        if ($checkStmt->fetch()) {
-            continue;
-        }
-
-        /*
-         * Generate Alert
-         */
-
-        $insertSql = "
-        INSERT INTO alerts
-        (
-            asset_id,
-            rule_id,
-            severity,
-            alert_title,
-            alert_message,
-            status
-        )
-        VALUES
-        (
-            :asset_id,
-            :rule_id,
-            :severity,
-            :alert_title,
-            :alert_message,
-            'OPEN'
-        )
-        ";
-
-        $insertStmt = $conn->prepare($insertSql);
-
-        $insertStmt->execute([
-
-            ':asset_id' => $record['asset_id'],
-
-            ':rule_id' => $record['rule_id'],
-
-            ':severity' => $record['severity'],
-
-            ':alert_title' => $record['rule_name'],
-
-            ':alert_message' =>
-                sprintf(
-                    'Rule "%s" triggered. Metric value %.4f %s threshold %.4f.',
-                    $record['rule_name'],
-                    $record['metric_value'],
-                    $record['operator'],
-                    $record['threshold_value']
-                )
-        ]);
-    }
-
-    echo "Alert scan completed successfully";
-
-} catch (Exception $e) {
-
-    error_log(
-        'Alert Processing Error: ' .
-        $e->getMessage()
-    );
-
-    echo 'Alert processing failed: ' .
-         $e->getMessage();
+if ($created) {
+    AuditHelper::log(null, 'ALERT_SCAN', 'ALERT', null, 'Alert scan opened ' . count($created) . ' alert(s): ' . implode(', ', $created));
 }
+
+echo 'Alert scan completed successfully: ' . count($created) . ' new alert(s)' . PHP_EOL;

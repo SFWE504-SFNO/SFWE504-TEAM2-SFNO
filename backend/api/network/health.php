@@ -1,6 +1,13 @@
 <?php
 
-require_once dirname(__DIR__, 2). '/autoload.php';
+/*
+| GET /api/network/health.php   (any signed-in user)
+| Asset status counts, open alerts, average RSRP/SINR and readings in the last 24 h.
+
+require_once dirname(__DIR__, 2)
+. '/autoload.php';
+
+Request::allow('GET');
 
 RateLimitMiddleware::check();
 
@@ -11,29 +18,10 @@ $conn =
     (new Database())
     ->connect();
 
-$sql = "
-SELECT
-    COUNT(*) AS total_assets,
-    SUM(
-        CASE
-            WHEN status = 'ONLINE'
-            THEN 1
-            ELSE 0
-        END
-    ) AS online_assets,
-    SUM(
-        CASE
-            WHEN status = 'OFFLINE'
-            THEN 1
-            ELSE 0
-        END
-    ) AS offline_assets
-FROM assets
-";
-
-$stmt = $conn->query($sql);
+$model =
+    new NetworkAnalytics($conn);
 
 Response::success(
     'Network Health',
-    $stmt->fetch(PDO::FETCH_ASSOC)
+    $model->getNetworkHealth()
 );

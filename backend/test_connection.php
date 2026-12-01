@@ -1,25 +1,11 @@
 <?php
 
-require_once __DIR__ . '/vendor/autoload.php';
-require_once __DIR__ . '/config/database.php';
+/*
+| GET /backend/test_connection.php  -> {"success": true, "message": "SFNO Database Connected"}
+*/
 
-header('Content-Type: application/json');
+require_once __DIR__ . '/autoload.php';
 
-try {
+(new Database())->connect()->query('SELECT 1');
 
-    $db = new Database();
-
-    $conn = $db->connect();
-
-    echo json_encode([
-        'success' => true,
-        'message' => 'SFNO Database Connected'
-    ]);
-
-} catch (Exception $e) {
-
-    echo json_encode([
-        'success' => false,
-        'message' => $e->getMessage()
-    ]);
-}
+Response::success('SFNO Database Connected');

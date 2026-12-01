@@ -1,127 +1,26 @@
 <?php
-
 # Author: Simon Gawar
 # Date: 2026-11-19
 
-require_once dirname(__DIR__, 2). '/autoload.php';
+/*
+| DELETE /api/alerts/delete.php   (AG_NETWORK_OPERATOR)
+| Body: {"alert_id": 5}
+*/
 
-require_once 'BaseModel.php';
+require_once dirname(__DIR__, 2) . '/autoload.php';
 
+Request::allow('DELETE');
 
 RateLimitMiddleware::check();
 
-$user =
-    AuthMiddleware::verify();
+[$user, $data, $model, $alert] = AlertAction::load([ROLE_AG_NETWORK_OPERATOR]);
 
-RoleMiddleware::check(
-    $user['role'],
-    [
-        ROLE_AG_NETWORK_OPERATOR
-    ]
+$id = (int) $alert['alert_id'];
+
+$model->delete($id);
+
+AuditHelper::log($user['user_id'], 'DELETE', 'ALERT', $id, 'Deleted alert: ' . $alert['title']);
+
+Response::success(
+    'Alert Deleted Successfully'
 );
-
-if (
-    $_SERVER['REQUEST_METHOD']
-    !== 'DELETE'
-) {
-
-    Response::error(
-        'DELETE request required',
-        405
-    );
-
-    exit;
-}
-
-$data = json_decode(
-    file_get_contents(
-        INPUT_STREAM
-    ),
-    true
-);
-
-if (
-    !$data ||
-    !isset($data['alert_id'])
-) {
-
-    Response::error(
-        'Alert ID is required',
-        400
-    );
-
-    exit;
-}
-
-try {
-
-    $conn =
-        (new Database())
-        ->connect();
-
-    $model =
-        new Alert($conn);
-
-    $alertId =
-        (int) $data['alert_id'];
-
-    $alert =
-        $model->getById(
-            $alertId
-        );
-
-    if (!$alert) {
-
-        Response::error(
-            'Alert not found',
-            404
-        );
-
-        exit;
-    }
-
-    $model->delete(
-        $alertId
-    );
-
-    ApiLogger::log(
-        $user['user_id'],
-        'DELETE',
-        'ALERT',
-        $alertId,
-        $_SERVER[
-            'REMOTE_ADDR'
-        ]
-    );
-
-    Response::success(
-        'Alert Deleted Successfully'
-    );
-
-} catch (
-    InvalidArgumentException $e
-) {
-
-    Response::error(
-        $e->getMessage(),
-        400
-    );
-
-} catch (
-    RuntimeException $e
-) {
-
-    Response::error(
-        $e->getMessage(),
-        500
-    );
-
-} catch (
-    Exception $e
-) {
-
-    Response::error(
-        'Failed to delete alert',
-        500
-    );
-}

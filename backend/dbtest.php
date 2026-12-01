@@ -1,9 +1,9 @@
 <?php
 
-require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/autoload.php';
 
-$db = new Database();
+(new Database())->connect()->query('SELECT 1');
 
-$conn = $db->connect();
+header('Content-Type: text/plain');
 
 echo "Database OK";

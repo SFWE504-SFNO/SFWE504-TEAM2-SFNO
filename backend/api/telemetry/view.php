@@ -1,15 +1,22 @@
 <?php
 
+/*
+| GET /api/telemetry/view.php?id=1   (any signed-in user)
+*/
 
 require_once dirname(__DIR__, 2) . '/autoload.php';
 
-$conn = (new Database())->connect();
+Request::allow('GET');
 
-$model = new TelemetryRecord($conn);
+AuthMiddleware::verify();
+
+$record = (new TelemetryRecord((new Database())->connect()))->findDetailed(Request::id($_GET, 'id'));
+
+if (!$record) {
+    Response::error('Telemetry record not found', 404);
+}
 
 Response::success(
     "Telemetry",
-    $model->getById(
-        $_GET['id']
-    )
+    $record
 );

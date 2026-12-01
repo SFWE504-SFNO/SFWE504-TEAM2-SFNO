@@ -1,71 +1,42 @@
 <?php
-
 # Author: Simon Gawar
 # Date: 2026-11-19
 
-require_once dirname(__DIR__, 2)
-. '/autoload.php';
+/*
+| PUT /api/alerts/update.php   (AG_NETWORK_OPERATOR, FIELD_TECHNICIAN)
+| Body: {"alert_id": 5, "title"?: "...", "message"?: "...", "severity"?: "CRITICAL"}
+| Status changes use acknowledge.php, escalate.php and close.php.
+*/
+
+require_once dirname(__DIR__, 2) . '/autoload.php';
+
+Request::allow('PUT', 'PATCH');
 
 RateLimitMiddleware::check();
 
-$user =
-    AuthMiddleware::verify();
+[$user, $data, $model, $alert] = AlertAction::load([ROLE_AG_NETWORK_OPERATOR, ROLE_FIELD_TECHNICIAN]);
 
-RoleMiddleware::check(
-    $user['role'],
-    [
-        ROLE_AG_NETWORK_OPERATOR,
-        ROLE_FIELD_TECHNICIAN
-    ]
-);
+$changes = array_intersect_key($data, array_flip(['title', 'message', 'severity']));
 
-$conn =
-    (new Database())
-    ->connect();
+if (isset($changes['severity'])) {
+    $changes['severity'] = strtoupper((string) $changes['severity']);
 
-$model =
-    new Alert($conn);
-
-$data = json_decode(
-    file_get_contents(
-        INPUT_STREAM
-    ),
-    true
-);
-
-if (
-    !$data ||
-    !isset($data['alert_id'])
-) {
-
-    Response::error(
-        'Alert ID is required',
-        400
-    );
-
-    exit;
+    if (!in_array($changes['severity'], ALERT_SEVERITIES, true)) {
+        Response::error('severity must be one of: ' . implode(', ', ALERT_SEVERITIES), 400);
+    }
 }
 
-$alertId =
-    (int) $data['alert_id'];
+if (!$changes) {
+    Response::error('Nothing to update (allowed: title, message, severity)', 400);
+}
 
-unset(
-    $data['alert_id']
-);
+$id = (int) $alert['alert_id'];
 
-$model->update(
-    $alertId,
-    $data
-);
+$model->update($id, $changes);
 
-ApiLogger::log(
-    $user['user_id'],
-    'UPDATE',
-    'ALERT',
-    $alertId,
-    $_SERVER['REMOTE_ADDR']
-);
+AuditHelper::log($user['user_id'], 'UPDATE', 'ALERT', $id, 'Updated ' . implode(', ', array_keys($changes)));
 
 Response::success(
-    'Alert Updated'
+    'Alert Updated',
+    $model->findDetailed($id)
 );

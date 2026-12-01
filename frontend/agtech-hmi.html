@@ -1,0 +1,1258 @@
+<title>AgTech Network HMI</title>
+<meta name="description" content="Frontend prototype for the AgTech Network Data Warehouse and HMI Platform (15 functional requirements).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: fixed left rail of role-filtered views + a scrolling work area built on a 12-column panel grid */
+:root{
+  --bg:#f2f4ee; --surface:#ffffff; --sunk:#e7eae1; --fg:#1b2219; --muted:#5b6655; --line:#d6dbcd;
+  --accent:#2b674a; --accent-ink:#ffffff; --accent-soft:#dbeadf;
+  --ok:#2c7a4c; --warn:#a46f06; --crit:#b13427; --info:#33679a;
+  --ok-soft:#dcefe1; --warn-soft:#f5e9cb; --crit-soft:#f6dad6; --info-soft:#dbe6f2;
+  --font-display:'Barlow Semi Condensed','Arial Narrow',Arial,sans-serif;
+  --font-body:'Barlow',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#111511; --surface:#181e18; --sunk:#222a21; --fg:#e3e8de; --muted:#97a290; --line:#2d362c;
+  --accent:#7cc79a; --accent-ink:#10200f; --accent-soft:#1f3527;
+  --ok:#6fcf8f; --warn:#e2b24a; --crit:#ef7d6e; --info:#7fb0e3;
+  --ok-soft:#1d3324; --warn-soft:#382c12; --crit-soft:#3d1e1a; --info-soft:#1b2a3a;
+  color-scheme:dark; } }
+:root[data-theme="dark"]{
+  --bg:#111511; --surface:#181e18; --sunk:#222a21; --fg:#e3e8de; --muted:#97a290; --line:#2d362c;
+  --accent:#7cc79a; --accent-ink:#10200f; --accent-soft:#1f3527;
+  --ok:#6fcf8f; --warn:#e2b24a; --crit:#ef7d6e; --info:#7fb0e3;
+  --ok-soft:#1d3324; --warn-soft:#382c12; --crit-soft:#3d1e1a; --info-soft:#1b2a3a;
+  color-scheme:dark; }
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.45}
+h1,h2,h3{font-family:var(--font-display);font-weight:600;margin:0;text-wrap:balance}
+h1{font-size:1.75rem;letter-spacing:.01em}
+h2{font-size:1.12rem}
+p{margin:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.muted{color:var(--muted)}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.small{font-size:13px}
+
+/* Shell */
+.app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100%}
+.rail{background:var(--surface);border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:20px;position:sticky;top:env(safe-area-inset-top,0px);height:100vh;overflow:auto}
+.brand{display:flex;flex-direction:column;gap:2px;padding-inline:8px}
+.brand b{font-family:var(--font-display);font-size:1.2rem;font-weight:600;letter-spacing:.01em}
+.brand span{font-size:12px;color:var(--muted)}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;padding:8px 10px;border-radius:6px;color:var(--fg);font:inherit;cursor:pointer}
+.nav button:hover{background:var(--sunk)}
+.nav button[aria-current="page"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.badge{font-family:var(--font-mono);font-size:11px;background:var(--crit);color:var(--surface);border-radius:999px;padding:1px 7px}
+.rail-foot{margin-top:auto;font-size:12px;color:var(--muted);padding-inline:8px;display:flex;flex-direction:column;gap:4px}
+.work{min-width:0;padding-inline:28px;padding-block:0 48px}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-block:18px;border-bottom:1px solid var(--line);margin-bottom:22px}
+.top-title{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.top-meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:13px}
+.fr{font-family:var(--font-mono);font-size:11px;color:var(--muted);border:1px solid var(--line);padding:2px 7px;border-radius:4px;letter-spacing:.04em;white-space:nowrap}
+
+/* Panels */
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
+.span-12{grid-column:span 12}.span-8{grid-column:span 8}.span-7{grid-column:span 7}.span-6{grid-column:span 6}.span-5{grid-column:span 5}.span-4{grid-column:span 4}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.panel-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.tile .val{font-family:var(--font-mono);font-size:1.45rem;font-variant-numeric:tabular-nums}
+.tile .sub{font-size:12px;color:var(--muted)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13.5px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-family:var(--font-mono);font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
+
+/* Controls */
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:4px 11px;border-radius:999px;font:inherit;font-size:13px;cursor:pointer}
+.chip:hover{border-color:var(--muted)}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:7px 13px;border-radius:6px;font:inherit;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.sm{padding:3px 10px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{font:inherit;font-size:14px;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 9px;min-width:0}
+input[type="range"]{padding:0;accent-color:var(--accent)}
+textarea{font-family:var(--font-mono);font-size:12.5px;width:100%;min-height:200px;resize:vertical}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.form-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.error{color:var(--crit);font-size:13px}
+
+/* State pills */
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.crit{background:var(--crit-soft);color:var(--crit)}
+.pill.info{background:var(--info-soft);color:var(--info)}
+.pill.neutral{background:var(--sunk);color:var(--muted)}
+
+/* Tables */
+.table-wrap{overflow-x:auto}
+table.data{width:100%;border-collapse:collapse;font-size:13.5px}
+table.data th{text-align:left;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.data td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.data tr:last-child td{border-bottom:0}
+.num{font-family:var(--font-mono);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+th.num{text-align:right}
+tr.click{cursor:pointer}
+tr.click:hover td,tr.sel td{background:var(--sunk)}
+.empty{padding:22px;text-align:center;color:var(--muted);font-size:14px}
+
+/* Bars */
+.bar{height:7px;background:var(--sunk);border-radius:4px;overflow:hidden;min-width:60px}
+.bar>span{display:block;height:100%;border-radius:4px}
+.stack{display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--sunk)}
+.legend-row{display:flex;flex-wrap:wrap;gap:14px;font-size:13px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+
+/* Maps */
+.map-wrap{position:relative;width:100%}
+canvas{display:block;max-width:100%;border-radius:6px}
+.tip{position:absolute;pointer-events:none;background:var(--fg);color:var(--bg);font-size:12px;padding:5px 8px;border-radius:5px;font-family:var(--font-mono);white-space:nowrap;z-index:2}
+.legend{display:flex;align-items:center;gap:8px;font-size:12px;font-family:var(--font-mono);color:var(--muted)}
+.ramp{height:10px;flex:1;min-width:100px;max-width:320px;border-radius:3px}
+.drop{border:1.5px dashed var(--line);border-radius:8px;padding:24px 16px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.progress{height:6px;background:var(--sunk);border-radius:3px;overflow:hidden;width:100%}
+.progress>span{display:block;height:100%;background:var(--accent);transition:width .15s}
+.spark{width:100%;height:auto;display:block}
+.toast{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 14px;border-radius:6px;font-size:14px;z-index:30;max-width:calc(100% - 40px)}
+
+/* Login */
+.login{min-height:100%;display:grid;place-items:center;padding-inline:16px;padding-block:40px}
+.login-card{width:100%;max-width:900px;display:grid;grid-template-columns:1fr 1fr;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.login-side{background:var(--accent);color:var(--accent-ink);padding:32px;display:flex;flex-direction:column;gap:16px}
+.login-side h1{font-size:2rem}
+.login-side ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.login-form{padding:32px;display:flex;flex-direction:column;gap:14px}
+.demo-list{display:flex;flex-direction:column;gap:6px}
+.demo-list button{display:flex;justify-content:space-between;gap:10px;text-align:left;background:var(--sunk);border:1px solid transparent;border-radius:6px;padding:7px 10px;font:inherit;font-size:13px;color:var(--fg);cursor:pointer}
+.demo-list button:hover{border-color:var(--line)}
+
+@media (max-width:1100px){.span-8,.span-7,.span-6,.span-5,.span-4{grid-column:1/-1}}
+@media (max-width:820px){
+  .app{grid-template-columns:1fr}
+  .rail{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:12px 16px;gap:10px}
+  .nav{flex-direction:row;overflow-x:auto;padding-bottom:4px}
+  .nav button{white-space:nowrap;width:auto}
+  .rail-foot{display:none}
+  .work{padding-inline:16px}
+  .login-card{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div id="root"></div>
+<div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
+
+<script>
+/* =========================================================================
+   AgTech Network Data Warehouse & HMI Platform - Frontend prototype
+   Implements the 15 frontend functional requirements:
+   FR-01 Login                       FR-09 Import validation results
+   FR-02 Role-based views            FR-10 Coverage heatmaps (spatiotemporal)
+   FR-03 Live telemetry stream       FR-11 Survey vs. telemetry comparison
+   FR-04 Network health panel        FR-12 AP Placement Advisor
+   FR-05 Anomaly alerts + management FR-13 Reports & dataset export
+   FR-06 Device utilization          FR-14 Audit log viewer
+   FR-07 Asset registry + details    FR-15 User & role administration
+   FR-08 RF Surveyor log upload
+   All data is simulated in the browser. In production, replace the
+   "DATA LAYER" functions with calls to the Backend / API layer (REST + RBAC).
+   ========================================================================= */
+(function(){
+'use strict';
+
+/* ---------- Helpers ---------- */
+const W = 40, H = 26;                       // farm grid (cells)
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+// Yuma uses Arizona time (MST all year, no daylight saving)
+const TZ = 'America/Phoenix';
+const fmtT = d => d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit', timeZone:TZ});
+const fmtDT = d => d.toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', timeZone:TZ});
+const azHour = () => +new Date().toLocaleString('en-US', {hour:'numeric', hourCycle:'h23', timeZone:TZ});
+const ago = m => new Date(Date.now() - m*60000);
+function hash(a,b,c){ const s = Math.sin(a*12.9898 + b*78.233 + c*37.719)*43758.5453; return (s - Math.floor(s))*2 - 1; }
+let seed = 7; function rnd(){ seed = (seed*16807) % 2147483647; return (seed-1)/2147483646; }
+const pick = a => a[Math.floor(Math.random()*a.length)];
+
+/* ---------- Static model ---------- */
+const ROLES = {
+  admin:'Administrator', operator:'Network / Ag Operator', technician:'Field Technician',
+  researcher:'University Researcher', manager:'Program Manager'
+};
+// FR-02: which roles can open which view
+const VIEWS = [
+  {id:'live',    label:'Live HMI',            fr:'FR-03 · FR-04 · FR-06', roles:['admin','operator']},
+  {id:'alerts',  label:'Alerts',              fr:'FR-05', roles:['admin','operator']},
+  {id:'assets',  label:'Asset registry',      fr:'FR-07', roles:['admin','operator','technician']},
+  {id:'import',  label:'RF log import',       fr:'FR-08 · FR-09', roles:['admin','technician','researcher']},
+  {id:'map',     label:'Coverage map',        fr:'FR-10', roles:['admin','operator','technician','researcher']},
+  {id:'compare', label:'Survey vs telemetry', fr:'FR-11', roles:['admin','technician','researcher']},
+  {id:'ap',      label:'AP placement',        fr:'FR-12', roles:['admin','operator']},
+  {id:'reports', label:'Reports & export',    fr:'FR-13', roles:['admin','manager','researcher']},
+  {id:'audit',   label:'Audit log',           fr:'FR-14', roles:['admin']},
+  {id:'users',   label:'Users & roles',       fr:'FR-15', roles:['admin']}
+];
+const CAN = {
+  ackAlerts: ['admin','operator'],
+  editAssets: ['admin','operator']
+};
+const can = k => S.user && CAN[k].includes(S.user.role);
+
+const TYPES = {
+  tower:{label:'5G / CBRS tower', src:'5g',      proto:'5G NR / CBRS',      cap:800,  vendor:'Ericsson AIR 6449'},
+  modem:{label:'Peplink modem',   src:'peplink', proto:'Peplink InControl', cap:150,  vendor:'Peplink MAX BR1 Pro 5G'},
+  gnss: {label:'GNSS probe',      src:'gnss',    proto:'NMEA over MQTT',    cap:5,    vendor:'u-blox ZED-F9P'},
+  lora: {label:'LoRaWAN sensor',  src:'lora',    proto:'LoRaWAN 1.0.3',     cap:0.05, vendor:'Dragino LSE01'},
+  wifi: {label:'Wi-Fi sensor',    src:'wifi',    proto:'Wi-Fi 802.11ac',    cap:2,    vendor:'Ubiquiti UAP-AC-M'}
+};
+const SOURCES = [['all','All sources'],['5g','5G / CBRS'],['peplink','Peplink'],['gnss','GNSS'],['lora','LoRaWAN'],['wifi','Wi-Fi']];
+const TOWERS = [{id:'T1',x:6,y:5,p:-52},{id:'T2',x:30,y:8,p:-52},{id:'T3',x:18,y:22,p:-54}];
+const OBST = [
+  {x:12,y:9, w:2,h:6,name:'Packing shed'},
+  {x:24,y:14,w:9,h:1,name:'Tamarisk windbreak'},
+  {x:33,y:19,w:3,h:3,name:'Equipment yard'}
+];
+const FIELDS = [
+  {x:1, y:1, w:17,h:11,name:'Block 1 · Iceberg lettuce'},
+  {x:19,y:1, w:20,h:12,name:'Block 2 · Romaine'},
+  {x:1, y:13,w:22,h:12,name:'Block 3 · Broccoli'},
+  {x:24,y:16,w:15,h:9, name:'Block 4 · Medjool dates'}
+];
+/* Location: Yuma Valley, Arizona (approximate). Each grid cell is 50 m x 50 m,
+   so the farm is 2.0 km east-west by 1.3 km north-south. Cell (0,0) is the NW corner. */
+const GEO = {name:'Yuma Valley test farm', place:'Yuma, Arizona', lat0:32.6560, lon0:-114.7260, cellM:50, tz:'America/Phoenix'};
+const cellLat = y => GEO.lat0 - (y+.5)*GEO.cellM/111320;
+const cellLon = x => GEO.lon0 + (x+.5)*GEO.cellM/(111320*Math.cos(GEO.lat0*Math.PI/180));
+const latLon = (x,y) => `${cellLat(y).toFixed(5)}° N, ${Math.abs(cellLon(x)).toFixed(5)}° W`;
+const LINES = [  // non-blocking landmarks drawn on every map
+  {name:'Yuma Valley lateral canal', water:true, pts:[[0,25.5],[40,25.5]]},
+  {name:'Farm road', water:false, pts:[[18.5,0],[18.5,12.5],[23.5,12.5],[23.5,26]]}
+];
+const RSRP_GOOD = -95, SINR_GOOD = 5, AP_HOUR = 14;
+
+/* ---------- Radio model (stands in for the Network Analytics Engine) ---------- */
+const inRect = (x,y,r) => x>=r.x && x<r.x+r.w && y>=r.y && y<r.y+r.h;
+function blockedBy(ax,ay,bx,by){
+  for (const o of OBST) for (let i=1;i<20;i++){ const t=i/20; if (inRect(ax+(bx-ax)*t, ay+(by-ay)*t, o)) return o; }
+  return null;
+}
+const load = h => (h>=6 && h<=20) ? Math.sin(Math.PI*(h-6)/14) : 0;
+function signal(x,y,h){
+  const cx=x+.5, cy=y+.5; let best=-140;
+  for (const t of TOWERS){
+    const tx=t.x+.5, ty=t.y+.5, d=Math.hypot(cx-tx, cy-ty);
+    let v = t.p - 25*Math.log10(1+d);
+    if (blockedBy(tx,ty,cx,cy)) v -= 14;
+    if (v>best) best=v;
+  }
+  const L=load(h), rsrp = best - 3*L + 2*hash(x,y,h);
+  return {rsrp, sinr: clamp((rsrp+112)*0.55 - 7*L + 2*hash(y,x,h+3), -10, 30)};
+}
+const gridCache = {};
+function grid(h){
+  if (gridCache[h]) return gridCache[h];
+  const r=new Float32Array(W*H), s=new Float32Array(W*H);
+  for (let y=0;y<H;y++) for (let x=0;x<W;x++){ const v=signal(x,y,h); r[y*W+x]=v.rsrp; s[y*W+x]=v.sinr; }
+  return gridCache[h] = {rsrp:r, sinr:s};
+}
+const fieldOf = (x,y) => FIELDS.find(f => inRect(x+.5,y+.5,f));
+const obstOf  = (x,y) => OBST.find(o => inRect(x+.5,y+.5,o));
+const FIELD_CELLS = [];
+for (let y=0;y<H;y++) for (let x=0;x<W;x++) if (fieldOf(x,y) && !obstOf(x,y)) FIELD_CELLS.push(y*W+x);
+
+/* ---------- DATA LAYER (simulated) ---------- */
+const S = {
+  user:null, view:'live', loginErr:'', loginEmail:'',
+  paused:false, src:'all', selDev:'M1',
+  alertSev:'all', alertStatus:'open',
+  assetQ:'', assetType:'all', drawer:null, assetErr:'',
+  upload:null, lastImport:null, importErr:'',
+  hour:azHour(), metric:'rsrp', layer:'passive', mapSrc:'all', playing:null,
+  cmpId:null, cmpMetric:'rsrp',
+  ap:null,
+  range:30, expSet:'telemetry', expFmt:'csv', expText:'',
+  auditQ:'', auditAct:'all', userErr:''
+};
+
+const users = [
+  {id:1,name:'Dana Ortiz',  email:'dana.ortiz@agnet.edu',  role:'admin',      active:true, last:ago(60*20)},
+  {id:2,name:'Luis Herrera',email:'luis.herrera@agnet.edu',role:'operator',   active:true, last:ago(45)},
+  {id:3,name:'Priya Nair',  email:'priya.nair@agnet.edu',  role:'technician', active:true, last:ago(60*26)},
+  {id:4,name:'Mei Chen',    email:'mei.chen@agnet.edu',    role:'researcher', active:true, last:ago(60*50)},
+  {id:5,name:'Tom Becker',  email:'tom.becker@agnet.edu',  role:'manager',    active:true, last:ago(60*72)},
+  {id:6,name:'Sam Reyes',   email:'sam.reyes@agnet.edu',   role:'technician', active:false,last:ago(60*24*40)}
+];
+
+const devices = [];
+function addDevice(id,name,type,x,y,thr,battery,installed){
+  const f=fieldOf(x,y);
+  devices.push({id,name,type,x,y,site:f?f.name:'Headquarters yard',thr,battery,installed,
+    fw: type==='tower'?'23.Q4.1':type==='modem'?'8.4.2':'1.6.3',
+    status:'online', off:0, drop:0, rsrp:-90, sinr:10, last:new Date(), hist:{rsrp:[],thr:[]}});
+}
+addDevice('T1','Tower North','tower',6,5,420,null,'2025-03-12');
+addDevice('T2','Tower East','tower',30,8,510,null,'2025-03-12');
+addDevice('T3','Tower South CBRS','tower',18,22,330,null,'2025-06-02');
+addDevice('M1','Peplink Truck 07','modem',10,16,72,null,'2025-08-20');
+addDevice('M2','Peplink Truck 12','modem',22,6,45,null,'2025-08-20');
+addDevice('M3','Peplink Sprayer 3','modem',35,20,4,null,'2026-02-11');
+addDevice('G1','GNSS Probe Truck 07','gnss',11,16,3.1,78,'2025-08-20');
+addDevice('G2','GNSS Probe Truck 12','gnss',23,6,2.7,64,'2025-08-20');
+addDevice('L1','Soil moisture A3','lora',5,9,0.031,91,'2025-09-04');
+addDevice('L2','Soil moisture B7','lora',26,4,0.028,47,'2025-09-04');
+addDevice('L3','Weather mast C1','lora',8,20,0.034,83,'2025-05-17');
+addDevice('L4','Soil probe D2','lora',30,22,0.026,22,'2026-01-09');
+addDevice('W1','Pump station Wi-Fi','wifi',20,12,1.2,null,'2025-04-30');
+addDevice('W2','Barn camera Wi-Fi','wifi',34,18,0.35,null,'2025-11-03');
+const devById = id => devices.find(d=>d.id===id);
+
+let alertSeq = 1005;
+const alerts = [
+  {id:'A-1004',t:ago(120),sev:'info',kind:'Firmware',dev:'T2',msg:'Firmware updated to 23.Q4.1',ack:{by:'Luis Herrera',t:ago(110)}},
+  {id:'A-1001',t:ago(180),sev:'crit',kind:'Outage',dev:'L4',msg:'No uplink for 14 min',ack:{by:'Luis Herrera',t:ago(160)}},
+  {id:'A-1002',t:ago(50),sev:'warn',kind:'Battery loss',dev:'L4',msg:'Battery at 22%',ack:null},
+  {id:'A-1003',t:ago(25),sev:'warn',kind:'Signal drop',dev:'M3',msg:'RSRP fell to -108 dBm',ack:null}
+].sort((a,b)=>b.t-a.t);
+
+const audit = [
+  {t:ago(60*24*3),user:'Dana Ortiz',role:'admin',act:'User change',detail:'Deactivated Sam Reyes'},
+  {t:ago(60*24*2),user:'Mei Chen',role:'researcher',act:'Export',detail:'Exported survey dataset (CSV)'},
+  {t:ago(160),user:'Luis Herrera',role:'operator',act:'Alert',detail:'Acknowledged A-1001'},
+  {t:ago(110),user:'Luis Herrera',role:'operator',act:'Alert',detail:'Acknowledged A-1004'}
+];
+function logAudit(act, detail){ audit.unshift({t:new Date(), user:S.user?S.user.name:'-', role:S.user?S.user.role:'-', act, detail}); }
+
+// 90 days of outage minutes per device (deterministic)
+const outages = {};
+devices.forEach(d => {
+  outages[d.id] = Array.from({length:90}, () => {
+    const r=rnd(), flaky = d.id==='M3'||d.id==='L4'||d.id==='W2';
+    if (r > (flaky?0.8:0.93)) return Math.round(rnd()*(flaky?260:120));
+    return 0;
+  });
+});
+
+const streamRows = [];
+const imports = [];
+
+/* ---------- Device refresh (FR-03) ---------- */
+function refreshDevice(d, h){
+  if (d.status==='offline') return;
+  const g = grid(h), i = d.y*W + d.x;
+  d.drop = Math.min(0, d.drop + 2);
+  d.rsrp = d.type==='tower' ? -48 + Math.random()*2 : g.rsrp[i] + d.drop + (Math.random()*3-1.5);
+  d.sinr = d.type==='tower' ? 26 + Math.random()*2 : clamp(g.sinr[i] + d.drop*0.5 + (Math.random()*2-1), -10, 30);
+  const cap = TYPES[d.type].cap;
+  d.thr = clamp(d.thr * (1 + (Math.random()*0.16-0.08)), cap*0.02, cap);
+  if (d.battery!=null) d.battery = Math.max(0, d.battery - 0.03);
+  if (d.type==='modem'||d.type==='gnss'){
+    if (Math.random()<0.3){ d.x=clamp(d.x+Math.round(Math.random()*2-1),1,W-2); d.y=clamp(d.y+Math.round(Math.random()*2-1),1,H-2);
+      if (obstOf(d.x,d.y)) { d.x=clamp(d.x-1,1,W-2); } const f=fieldOf(d.x,d.y); d.site=f?f.name:'Headquarters yard'; }
+  }
+  d.last = new Date();
+  d.hist.rsrp.push(d.rsrp); d.hist.thr.push(d.thr);
+  if (d.hist.rsrp.length>40){ d.hist.rsrp.shift(); d.hist.thr.shift(); }
+}
+function util(d){
+  if (d.status==='offline') return {cls:'offline', pct:0};
+  const pct = clamp(d.thr / TYPES[d.type].cap * 100, 0, 100);
+  return {pct, cls: pct>=40?'active':pct>=10?'underused':'idle'};
+}
+function raiseAlert(sev, kind, dev, msg){
+  const a = {id:'A-'+(alertSeq++), t:new Date(), sev, kind, dev, msg, ack:null};
+  alerts.unshift(a); return a;
+}
+// Anomaly detection stand-in (FR-05)
+function maybeAnomaly(){
+  if (Math.random() > 0.07) return;
+  const cand = devices.filter(d=>d.status==='online' && d.type!=='tower');
+  const d = pick(cand); if (!d) return;
+  const kinds = ['Outage','Signal drop']; if (d.battery!=null) kinds.push('Battery loss');
+  const k = pick(kinds);
+  if (k==='Outage'){ d.status='offline'; d.off = 6 + Math.floor(Math.random()*8); raiseAlert('crit','Outage',d.id,'Device stopped reporting'); }
+  else if (k==='Signal drop'){ d.drop=-22; refreshDevice(d, azHour()); raiseAlert('warn','Signal drop',d.id,`RSRP fell to ${d.rsrp.toFixed(0)} dBm`); }
+  else { d.battery = 6 + Math.random()*8; raiseAlert(d.battery<10?'crit':'warn','Battery loss',d.id,`Battery at ${d.battery.toFixed(0)}%`); }
+}
+function tick(){
+  const h = azHour();
+  devices.forEach(d => {
+    if (d.status==='offline'){ d.off--; if (d.off<=0){ d.status='online'; raiseAlert('info','Recovered',d.id,'Device back online'); } }
+    refreshDevice(d,h);
+  });
+  maybeAnomaly();
+  if (!S.paused){
+    const on = devices.filter(d=>d.status==='online');
+    for (let k=0;k<4;k++){ const d=pick(on); if (!d) break;
+      streamRows.unshift({t:new Date(), id:d.id, src:TYPES[d.type].src, rsrp:d.rsrp, sinr:d.sinr, thr:d.thr, bat:d.battery}); }
+    streamRows.length = Math.min(streamRows.length, 80);
+  }
+}
+
+/* ---------- RF Surveyor log parsing & validation (FR-08 / FR-09) ---------- */
+function sampleLog(){
+  const rows=['timestamp,x,y,rsrp,sinr']; let t=new Date(2026,9,6,9,0,0); let n=0;
+  const bad = {9:'2026-10-06T09:14:30,41,12,-88.0,9.5', 22:'2026-10-06T09:21:00,15,9,-171.2,4.0',
+    37:'2026-10-06T09:33:30,20,11,-92.4,', 51:'2026-13-06T09:40:00,8,15,-90.1,7.2',
+    66:'2026-10-06T09:52:30,abc,19,-95.5,3.1', 80:'2026-10-06T10:05:00,30,23,-99.0'};
+  [3,7,11,16,20,23].forEach((y,ri)=>{
+    const xs=[]; for(let x=2;x<=38;x+=2) xs.push(x); if (ri%2) xs.reverse();
+    xs.forEach(x=>{
+      if (obstOf(x,y)) return;
+      n++; if (bad[n]) rows.push(bad[n]);
+      const h=t.getHours(), g=grid(h), i=y*W+x;
+      let r = g.rsrp[i] - 2 + hash(x,y,99)*3, s = g.sinr[i] - 1 + hash(y,x,98)*2;
+      if (Math.abs(y-14.5)<3 && x>=22 && x<=34){ r-=8; s-=4; }
+      const pad=v=>String(v).padStart(2,'0');
+      rows.push(`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}T${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())},${x},${y},${r.toFixed(1)},${s.toFixed(1)}`);
+      t = new Date(t.getTime()+90000);
+    });
+  });
+  return rows.join('\n');
+}
+function parseSurvey(text){
+  const lines = text.replace(/\r/g,'').split('\n'); const ok=[], errors=[];
+  const header = (lines[0]||'').trim().toLowerCase().replace(/\s/g,'');
+  if (header !== 'timestamp,x,y,rsrp,sinr') return {fatal:'The first line must be the header: timestamp,x,y,rsrp,sinr'};
+  for (let i=1;i<lines.length;i++){
+    const raw=lines[i].trim(); if (!raw) continue;
+    const c = raw.split(','), err = r => errors.push({line:i+1, reason:r, raw});
+    if (c.length!==5){ err(`Expected 5 columns, found ${c.length}`); continue; }
+    const [ts,xs,ys,rs,ss] = c.map(v=>v.trim());
+    const miss = ['timestamp','x','y','rsrp','sinr'].find((k,j)=>c[j].trim()==='');
+    if (miss){ err(`Missing value: ${miss}`); continue; }
+    const t = new Date(ts); if (isNaN(t)){ err('Invalid timestamp'); continue; }
+    const x=Number(xs), y=Number(ys), r=Number(rs), s=Number(ss);
+    if (!Number.isInteger(x)||!Number.isInteger(y)){ err('Grid position is not a whole number'); continue; }
+    if (x<0||x>=W||y<0||y>=H){ err('Grid position outside farm boundary'); continue; }
+    if (isNaN(r)||r<-140||r>-44){ err('RSRP out of range (-140 to -44 dBm)'); continue; }
+    if (isNaN(s)||s<-20||s>40){ err('SINR out of range (-20 to 40 dB)'); continue; }
+    ok.push({t, x, y, rsrp:r, sinr:s, hour:t.getHours()});
+  }
+  return {ok, errors};
+}
+function storeImport(name, text, by){
+  const res = parseSurvey(text); if (res.fatal) return {fatal:res.fatal};
+  const imp = {id:'IMP-'+(imports.length+101), name, t:new Date(), by, points:res.ok, errors:res.errors, total:res.ok.length+res.errors.length};
+  imports.unshift(imp); return imp;
+}
+// Preloaded example survey so comparison & map views open with data
+(function(){ const imp = storeImport('rf_survey_2026-10-06_truck07.csv', sampleLog(), 'Priya Nair'); imp.t = new Date(2026,9,6,12,10); S.cmpId = imp.id; })();
+
+/* ---------- Colour & drawing ---------- */
+const STOPS = [[0,[140,36,49]],[.25,[207,91,58]],[.5,[227,176,75]],[.75,[140,191,110]],[1,[42,122,87]]];
+function ramp(t){
+  t = clamp(t,0,1);
+  for (let i=1;i<STOPS.length;i++) if (t<=STOPS[i][0]){
+    const [a,ca]=STOPS[i-1],[b,cb]=STOPS[i], k=(t-a)/(b-a);
+    return `rgb(${ca.map((v,j)=>Math.round(v+(cb[j]-v)*k)).join(',')})`;
+  }
+  return 'rgb(42,122,87)';
+}
+const norm = (m,v) => m==='rsrp' ? (v+120)/60 : (v+5)/30;
+const unit = m => m==='rsrp' ? 'dBm' : 'dB';
+const RAMP_CSS = `linear-gradient(90deg,${STOPS.map(s=>`rgb(${s[1].join(',')}) ${s[0]*100}%`).join(',')})`;
+
+function setupCanvas(cv){
+  const w = cv.parentElement.clientWidth, dpr = window.devicePixelRatio||1, h = w*H/W;
+  cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr); cv.style.width=w+'px'; cv.style.height=h+'px';
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx, w, h, c:w/W};
+}
+function drawCells(ctx,c,colorAt){
+  ctx.fillStyle = css('--sunk'); ctx.fillRect(0,0,W*c,H*c);
+  for (let y=0;y<H;y++) for (let x=0;x<W;x++){ const col=colorAt(x,y); if (col){ ctx.fillStyle=col; ctx.fillRect(x*c,y*c,c+.5,c+.5);} }
+}
+function drawOverlays(ctx,c){
+  const fg=css('--fg');
+  ctx.save();
+  // Canal and farm road
+  LINES.forEach(l=>{ ctx.beginPath(); l.pts.forEach(([x,y],i)=>i?ctx.lineTo(x*c,y*c):ctx.moveTo(x*c,y*c));
+    ctx.strokeStyle = l.water ? css('--info') : fg; ctx.globalAlpha = l.water ? .9 : .35;
+    ctx.lineWidth = l.water ? Math.max(3,c*.45) : Math.max(2,c*.25); ctx.setLineDash(l.water?[]:[2,4]); ctx.stroke(); });
+  ctx.setLineDash([]); ctx.globalAlpha=.9; ctx.fillStyle=css('--info'); ctx.font=`${Math.max(9,c*.7)}px "IBM Plex Mono", monospace`;
+  ctx.fillText(LINES[0].name, c*.5, 25.1*c);
+  // Scale bar (500 m) and north arrow
+  const sb = 500/GEO.cellM*c, sx = W*c - sb - c, sy = H*c - c*1.6;
+  ctx.globalAlpha=.9; ctx.fillStyle=fg; ctx.fillRect(sx,sy,sb,2.5); ctx.fillRect(sx,sy-4,2,8); ctx.fillRect(sx+sb-2,sy-4,2,8);
+  ctx.fillText('500 m', sx+sb/2-14, sy-5);
+  const nx = W*c - c*1.4, ny = c*1.2;
+  ctx.beginPath(); ctx.moveTo(nx,ny-c*.6); ctx.lineTo(nx+c*.4,ny+c*.5); ctx.lineTo(nx,ny+c*.25); ctx.lineTo(nx-c*.4,ny+c*.5); ctx.closePath(); ctx.fill();
+  ctx.fillText('N', nx-c*.25, ny+c*1.4);
+  ctx.strokeStyle=fg; ctx.globalAlpha=.55; ctx.lineWidth=1.2; ctx.setLineDash([4,3]);
+  FIELDS.forEach(f=>ctx.strokeRect(f.x*c+.5,f.y*c+.5,f.w*c-1,f.h*c-1));
+  ctx.setLineDash([]); ctx.globalAlpha=.85; ctx.fillStyle=fg; ctx.font=`${Math.max(9,c*.75)}px "IBM Plex Mono", monospace`;
+  FIELDS.forEach(f=>ctx.fillText(f.name, f.x*c+4, f.y*c+c*.9));
+  OBST.forEach(o=>{ ctx.globalAlpha=.75; ctx.fillStyle=fg; ctx.fillRect(o.x*c,o.y*c,o.w*c,o.h*c); });
+  ctx.restore();
+}
+function drawTowers(ctx,c){
+  const fg=css('--fg'), bg=css('--surface');
+  TOWERS.forEach(t=>{ const x=(t.x+.5)*c, y=(t.y+.5)*c, r=Math.max(6,c*.6);
+    ctx.beginPath(); ctx.moveTo(x,y-r); ctx.lineTo(x+r*.9,y+r*.7); ctx.lineTo(x-r*.9,y+r*.7); ctx.closePath();
+    ctx.fillStyle=fg; ctx.fill(); ctx.strokeStyle=bg; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.fillStyle=fg; ctx.font=`600 ${Math.max(10,c*.8)}px "IBM Plex Mono", monospace`; ctx.fillText(t.id, x+r, y-r*.4); });
+}
+function drawDevices(ctx,c,src){
+  const fg=css('--fg'), bg=css('--surface'), crit=css('--crit');
+  devices.filter(d=>d.type!=='tower' && (src==='all'||TYPES[d.type].src===src)).forEach(d=>{
+    const x=(d.x+.5)*c, y=(d.y+.5)*c, r=Math.max(3.5,c*.32);
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fillStyle=d.status==='offline'?crit:bg; ctx.fill();
+    ctx.lineWidth=1.6; ctx.strokeStyle=d.status==='offline'?crit:fg; ctx.stroke();
+  });
+  drawTowers(ctx,c);
+}
+function legendHTML(m){
+  const lo = m==='rsrp'?'-120':'-5', hi = m==='rsrp'?'-60':'25';
+  return `<div class="legend"><span>${lo}</span><span class="ramp" style="background:${RAMP_CSS}"></span><span>${hi} ${unit(m)}</span></div>`;
+}
+function spark(vals,{min,max,color,w=320,h=72,fmt=v=>v.toFixed(0)}){
+  if (!vals.length) return '<p class="muted small">Waiting for data</p>';
+  const lo = min ?? Math.min(...vals), hi = max ?? Math.max(...vals), span = (hi-lo)||1, pad=4;
+  const X = i => pad + i*(w-2*pad-34)/Math.max(1,vals.length-1), Y = v => pad + (1-(v-lo)/span)*(h-2*pad);
+  const pts = vals.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+  const last = vals[vals.length-1];
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" role="img" aria-label="Trend, latest ${fmt(last)}">
+    <line x1="${pad}" x2="${w-34}" y1="${Y(hi)}" y2="${Y(hi)}" stroke="var(--line)" stroke-width="1"/>
+    <line x1="${pad}" x2="${w-34}" y1="${Y(lo)}" y2="${Y(lo)}" stroke="var(--line)" stroke-width="1"/>
+    <text x="${w-30}" y="${Y(hi)+4}" font-size="10" fill="var(--muted)" font-family="IBM Plex Mono, monospace">${fmt(hi)}</text>
+    <text x="${w-30}" y="${Y(lo)+4}" font-size="10" fill="var(--muted)" font-family="IBM Plex Mono, monospace">${fmt(lo)}</text>
+    <polygon points="${X(0)},${h-pad} ${pts} ${X(vals.length-1)},${h-pad}" fill="${color}" opacity=".12"/>
+    <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round"/>
+    <circle cx="${X(vals.length-1)}" cy="${Y(last)}" r="3.2" fill="${color}"/></svg>`;
+}
+
+/* ---------- UI helpers ---------- */
+const sevPill = s => ({crit:'<span class="pill crit">Critical</span>', warn:'<span class="pill warn">Warning</span>', info:'<span class="pill info">Info</span>'})[s];
+const statusPill = d => d.status==='online' ? '<span class="pill ok">Online</span>' : '<span class="pill crit">Offline</span>';
+const UTIL_STYLE = {active:['ok','Active'], underused:['warn','Underused'], idle:['neutral','Idle'], offline:['crit','Offline']};
+const utilPill = c => `<span class="pill ${UTIL_STYLE[c][0]}">${UTIL_STYLE[c][1]}</span>`;
+const fmtThr = v => v>=1 ? v.toFixed(1)+' Mbps' : (v*1000).toFixed(0)+' kbps';
+const fmtBat = b => b==null ? '<span class="muted">Mains</span>' : `${b.toFixed(0)}%`;
+let toastTimer;
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.hidden=true, 2600); }
+const allowed = () => VIEWS.filter(v=>v.roles.includes(S.user.role));
+const openAlerts = () => alerts.filter(a=>!a.ack && a.sev!=='info').length;
+
+/* =========================================================================
+   FR-01 Login
+   ========================================================================= */
+function renderLogin(){
+  const counts = {tower:0,modem:0,gnss:0,lora:0,wifi:0}; devices.forEach(d=>counts[d.type]++);
+  document.getElementById('root').innerHTML = `
+  <div class="login"><div class="login-card">
+    <div class="login-side">
+      <span class="lbl" style="color:inherit;opacity:.8">AgTech Network Data Warehouse</span>
+      <h1>AgTech Network HMI</h1>
+      <p>Live telemetry, coverage maps and field surveys for the 5G / CBRS network at the ${GEO.name} in ${GEO.place}.</p>
+      <ul>
+        <li>${counts.tower} towers and ${counts.modem} Peplink modems</li>
+        <li>${counts.gnss} GNSS probes on trucks</li>
+        <li>${counts.lora+counts.wifi} LoRaWAN and Wi-Fi field sensors</li>
+        <li>${FIELDS.length} crop blocks over 2.0 × 1.3 km</li>
+      </ul>
+    </div>
+    <form class="login-form" id="loginForm" novalidate>
+      <h2>Sign in</h2>
+      <label class="field" for="lgEmail">Email<input id="lgEmail" type="email" autocomplete="username" value="${esc(S.loginEmail)}" required></label>
+      <label class="field" for="lgPass">Password<input id="lgPass" type="password" autocomplete="current-password" required></label>
+      ${S.loginErr?`<p class="error" role="alert">${esc(S.loginErr)}</p>`:''}
+      <button class="btn primary" type="submit">Sign in</button>
+      <div class="demo-list">
+        <span class="lbl">Demo accounts · password <span class="mono">demo</span></span>
+        ${users.map(u=>`<button type="button" data-act="demo" data-email="${esc(u.email)}"><span>${esc(u.name)}</span><span class="muted">${esc(ROLES[u.role])}${u.active?'':' · inactive'}</span></button>`).join('')}
+      </div>
+    </form>
+  </div></div>`;
+}
+function doLogin(email, pass){
+  const u = users.find(x=>x.email.toLowerCase()===email.trim().toLowerCase());
+  S.loginEmail = email;
+  if (!email.trim() || !pass){ S.loginErr='Enter your email and password.'; return renderLogin(); }
+  if (!u){ S.loginErr='No account uses that email. Pick one of the demo accounts below.'; return renderLogin(); }
+  if (pass!=='demo'){ S.loginErr='Incorrect password. The demo password is "demo".'; return renderLogin(); }
+  if (!u.active){ S.loginErr='This account is deactivated. Ask an administrator to reactivate it.'; return renderLogin(); }
+  S.user=u; S.loginErr=''; u.last=new Date(); S.view=allowed()[0].id; logAudit('Sign in','Signed in'); renderApp();
+}
+
+/* =========================================================================
+   Shell + FR-02 role-based navigation
+   ========================================================================= */
+function renderApp(){
+  const v = VIEWS.find(x=>x.id===S.view);
+  document.getElementById('root').innerHTML = `
+  <div class="app">
+    <aside class="rail">
+      <div class="brand"><b>AgTech Network HMI</b><span>Smart Farm Observatory · ${GEO.place}</span></div>
+      <nav class="nav" aria-label="Views">
+        ${allowed().map(x=>`<button data-act="nav" data-view="${x.id}" ${x.id===S.view?'aria-current="page"':''}>
+          <span>${x.label}</span>${x.id==='alerts'?`<span class="badge" id="navBadge" ${openAlerts()?'':'hidden'}>${openAlerts()}</span>`:''}</button>`).join('')}
+      </nav>
+      <div class="rail-foot"><span>Signed in as ${esc(S.user.name)}</span><span>${esc(ROLES[S.user.role])}</span></div>
+    </aside>
+    <div class="work">
+      <header class="top">
+        <div class="top-title"><h1>${v.label}</h1><span class="fr">${v.fr}</span></div>
+        <div class="top-meta">
+          <span class="pill neutral">Simulated feed</span>
+          <span class="mono muted" id="clock">${fmtT(new Date())}</span>
+          <span><b>${esc(S.user.name)}</b> <span class="muted">· ${esc(ROLES[S.user.role])}</span></span>
+          <button class="btn sm" data-act="logout">Sign out</button>
+        </div>
+      </header>
+      <main id="main"></main>
+    </div>
+  </div>`;
+  renderView();
+}
+function renderView(){
+  if (!allowed().some(v=>v.id===S.view)) S.view = allowed()[0].id;
+  if (S.playing && S.view!=='map'){ clearInterval(S.playing); S.playing=null; }
+  ({live:viewLive, alerts:viewAlerts, assets:viewAssets, import:viewImport, map:viewMap,
+    compare:viewCompare, ap:viewAP, reports:viewReports, audit:viewAudit, users:viewUsers})[S.view]();
+}
+const main = () => document.getElementById('main');
+
+/* =========================================================================
+   FR-03 Live stream · FR-04 Health panel · FR-06 Utilization
+   ========================================================================= */
+function viewLive(){
+  main().innerHTML = `
+  <section class="tiles" id="tiles" aria-label="Network health"></section>
+  <div class="grid">
+    <section class="panel span-8">
+      <div class="panel-head"><h2>Live telemetry stream</h2>
+        <button class="btn sm" data-act="pause">${S.paused?'Resume stream':'Pause stream'}</button></div>
+      <div class="chips" role="group" aria-label="Filter by data source">
+        ${SOURCES.map(([k,l])=>`<button class="chip" data-act="src" data-src="${k}" aria-pressed="${S.src===k}">${l}</button>`).join('')}
+      </div>
+      <div class="table-wrap" id="stream"></div>
+    </section>
+    <section class="panel span-4">
+      <div class="panel-head"><h2>Device trend</h2></div>
+      <label class="field" for="selDev">Device
+        <select id="selDev">${devices.map(d=>`<option value="${d.id}" ${d.id===S.selDev?'selected':''}>${d.id} · ${esc(d.name)}</option>`).join('')}</select></label>
+      <div id="devTrend"></div>
+    </section>
+    <section class="panel span-12">
+      <div class="panel-head"><h2>Device utilization</h2><span class="muted small">Throughput as a share of each device's rated capacity</span></div>
+      <div id="util"></div>
+    </section>
+  </div>`;
+  updateLive();
+}
+function updateLive(){
+  const on = devices.filter(d=>d.status==='online'), radio = on.filter(d=>d.type!=='tower');
+  const avgR = radio.reduce((a,d)=>a+d.rsrp,0)/Math.max(1,radio.length);
+  const avgS = radio.reduce((a,d)=>a+d.sinr,0)/Math.max(1,radio.length);
+  const lowBat = devices.filter(d=>d.battery!=null && d.battery<20).length;
+  const crit = alerts.filter(a=>!a.ack && a.sev==='crit').length;
+  const up = uptimeNetwork(7);
+  const tile = (l,v,sub,state) => `<div class="tile"><span class="lbl">${l}</span><span class="val">${v}</span><span class="sub">${state?`<span class="pill ${state[0]}">${state[1]}</span> `:''}${sub}</span></div>`;
+  document.getElementById('tiles').innerHTML =
+    tile('Devices online', `${on.length}/${devices.length}`, 'reporting now', on.length===devices.length?['ok','All up']:['crit',`${devices.length-on.length} down`]) +
+    tile('Avg RSRP', avgR.toFixed(1), 'dBm, field devices', avgR>=RSRP_GOOD?['ok','Good']:['warn','Weak']) +
+    tile('Avg SINR', avgS.toFixed(1), 'dB, field devices', avgS>=SINR_GOOD?['ok','Good']:['warn','Low']) +
+    tile('Low battery', lowBat, 'below 20%', lowBat?['warn','Check']:['ok','OK']) +
+    tile('Critical alerts', crit, 'open', crit?['crit','Act now']:['ok','None']) +
+    tile('7-day uptime', up.toFixed(2)+'%', 'network average', up>=99.5?['ok','Meets SLA']:['warn','Below SLA']);
+
+  const rows = streamRows.filter(r=>S.src==='all'||r.src===S.src).slice(0,12);
+  document.getElementById('stream').innerHTML = rows.length ? `<table class="data"><thead><tr>
+      <th>Time</th><th>Device</th><th>Source</th><th class="num">RSRP</th><th class="num">SINR</th><th class="num">Throughput</th><th class="num">Battery</th></tr></thead><tbody>
+      ${rows.map(r=>{const d=devById(r.id); return `<tr><td class="mono">${fmtT(r.t)}</td><td>${r.id} <span class="muted">${esc(d.name)}</span></td>
+        <td>${SOURCES.find(s=>s[0]===r.src)[1]}</td><td class="num">${r.rsrp.toFixed(1)}</td><td class="num">${r.sinr.toFixed(1)}</td>
+        <td class="num">${fmtThr(r.thr)}</td><td class="num">${fmtBat(r.bat)}</td></tr>`;}).join('')}</tbody></table>`
+    : `<p class="empty">${S.paused?'Stream paused.':'No readings from this source yet. New readings arrive every 2 seconds.'}</p>`;
+
+  const d = devById(S.selDev);
+  document.getElementById('devTrend').innerHTML = `
+    <dl class="kv"><dt>Status</dt><dd>${statusPill(d)}</dd><dt>Site</dt><dd>${esc(d.site)}</dd>
+      <dt>RSRP</dt><dd>${d.rsrp.toFixed(1)} dBm</dd><dt>SINR</dt><dd>${d.sinr.toFixed(1)} dB</dd><dt>Throughput</dt><dd>${fmtThr(d.thr)}</dd></dl>
+    <div><span class="lbl">RSRP, last ${d.hist.rsrp.length} readings (dBm)</span>${spark(d.hist.rsrp,{color:css('--accent')})}</div>
+    <div><span class="lbl">Throughput (${TYPES[d.type].cap>=1?'Mbps':'kbps'})</span>${spark(d.hist.thr.map(v=>TYPES[d.type].cap>=1?v:v*1000),{color:css('--info'),fmt:v=>v.toFixed(v<10?1:0)})}</div>`;
+
+  const cls = devices.map(d=>({d,u:util(d)}));
+  const count = k => cls.filter(x=>x.u.cls===k).length;
+  const col = {active:css('--ok'), underused:css('--warn'), idle:css('--muted'), offline:css('--crit')};
+  document.getElementById('util').innerHTML = `
+    <div class="stack" role="img" aria-label="Utilization summary">${['active','underused','idle','offline'].map(k=>count(k)?`<span style="width:${count(k)/devices.length*100}%;background:${col[k]}"></span>`:'').join('')}</div>
+    <div class="legend-row">${['active','underused','idle','offline'].map(k=>`<span><span class="sw" style="background:${col[k]}"></span>${UTIL_STYLE[k][1]} <b class="mono">${count(k)}</b></span>`).join('')}
+      <span class="muted">Active ≥ 40% · Underused 10–40% · Idle &lt; 10%</span></div>
+    <div class="table-wrap"><table class="data"><thead><tr><th>Device</th><th>Type</th><th>Class</th><th>Load</th><th class="num">Use</th><th class="num">Throughput</th></tr></thead><tbody>
+      ${cls.sort((a,b)=>b.u.pct-a.u.pct).map(({d,u})=>`<tr><td>${d.id} <span class="muted">${esc(d.name)}</span></td><td>${TYPES[d.type].label}</td><td>${utilPill(u.cls)}</td>
+        <td style="width:28%"><div class="bar"><span style="width:${u.pct}%;background:${col[u.cls]}"></span></div></td>
+        <td class="num">${u.pct.toFixed(0)}%</td><td class="num">${d.status==='offline'?'-':fmtThr(d.thr)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+/* =========================================================================
+   FR-05 Anomaly alerts + management
+   ========================================================================= */
+function viewAlerts(){
+  main().innerHTML = `
+  <section class="panel">
+    <div class="toolbar">
+      <div class="chips" role="group" aria-label="Severity">
+        ${[['all','All severities'],['crit','Critical'],['warn','Warning'],['info','Info']].map(([k,l])=>`<button class="chip" data-act="asev" data-v="${k}" aria-pressed="${S.alertSev===k}">${l}</button>`).join('')}
+      </div>
+      <div class="chips" role="group" aria-label="Status">
+        ${[['open','Open'],['ack','Acknowledged'],['all','All']].map(([k,l])=>`<button class="chip" data-act="astat" data-v="${k}" aria-pressed="${S.alertStatus===k}">${l}</button>`).join('')}
+      </div>
+      ${can('ackAlerts')?'<button class="btn sm" data-act="ackall">Acknowledge all shown</button>':''}
+    </div>
+    <div class="table-wrap" id="alertList"></div>
+  </section>`;
+  updateAlerts();
+}
+function filteredAlerts(){
+  return alerts.filter(a=>(S.alertSev==='all'||a.sev===S.alertSev) &&
+    (S.alertStatus==='all'||(S.alertStatus==='open'?!a.ack:!!a.ack)));
+}
+function updateAlerts(){
+  const list = filteredAlerts();
+  document.getElementById('alertList').innerHTML = list.length ? `<table class="data"><thead><tr>
+    <th>Raised</th><th>Severity</th><th>Type</th><th>Device</th><th>Detail</th><th>Status</th></tr></thead><tbody>
+    ${list.map(a=>{const d=devById(a.dev); return `<tr><td class="mono">${fmtDT(a.t)}</td><td>${sevPill(a.sev)}</td><td>${a.kind}</td>
+      <td>${a.dev} <span class="muted">${esc(d?d.name:'')}</span></td><td>${esc(a.msg)}</td>
+      <td>${a.ack?`<span class="muted small">Acknowledged by ${esc(a.ack.by)}, ${fmtT(a.ack.t)}</span>`
+        : can('ackAlerts')?`<button class="btn sm" data-act="ack" data-id="${a.id}">Acknowledge</button>`:'<span class="pill warn">Open</span>'}</td></tr>`;}).join('')}
+    </tbody></table>` : '<p class="empty">No alerts match these filters.</p>';
+}
+function ackAlert(a){ a.ack={by:S.user.name,t:new Date()}; logAudit('Alert',`Acknowledged ${a.id}`); }
+
+/* =========================================================================
+   FR-07 Asset registry + device details
+   ========================================================================= */
+function viewAssets(){
+  main().innerHTML = `
+  <div class="grid">
+    <section class="panel ${S.drawer?'span-8':'span-12'}">
+      <div class="toolbar">
+        <div class="form-row">
+          <label class="field" for="assetQ">Search<input id="assetQ" type="search" placeholder="Name, ID or site" value="${esc(S.assetQ)}"></label>
+          <label class="field" for="assetType">Type<select id="assetType"><option value="all">All types</option>
+            ${Object.entries(TYPES).map(([k,t])=>`<option value="${k}" ${S.assetType===k?'selected':''}>${t.label}</option>`).join('')}</select></label>
+        </div>
+        <span class="muted small" id="assetCount"></span>
+      </div>
+      <div class="table-wrap" id="assetTable"></div>
+    </section>
+    ${S.drawer?`<section class="panel span-4" id="drawer" aria-label="Device details"></section>`:''}
+    ${can('editAssets')?`<section class="panel span-12">
+      <h2>Register a device</h2>
+      <form id="assetForm" class="form-row" novalidate>
+        <label class="field" for="naName">Name<input id="naName" required placeholder="Soil probe A9"></label>
+        <label class="field" for="naType">Type<select id="naType">${Object.entries(TYPES).filter(([k])=>k!=='tower').map(([k,t])=>`<option value="${k}">${t.label}</option>`).join('')}</select></label>
+        <label class="field" for="naX">Grid X (0–${W-1})<input id="naX" type="number" min="0" max="${W-1}" value="12" style="width:110px"></label>
+        <label class="field" for="naY">Grid Y (0–${H-1})<input id="naY" type="number" min="0" max="${H-1}" value="4" style="width:110px"></label>
+        <button class="btn primary" type="submit">Add device</button>
+      </form>
+      ${S.assetErr?`<p class="error" role="alert">${esc(S.assetErr)}</p>`:''}
+    </section>`:''}
+  </div>`;
+  updateAssetTable(); updateDrawer();
+}
+function updateAssetTable(){
+  const q = S.assetQ.toLowerCase();
+  const list = devices.filter(d=>(S.assetType==='all'||d.type===S.assetType) &&
+    (!q || [d.id,d.name,d.site].some(v=>v.toLowerCase().includes(q))));
+  document.getElementById('assetCount').textContent = `${list.length} of ${devices.length} devices`;
+  document.getElementById('assetTable').innerHTML = list.length ? `<table class="data"><thead><tr>
+    <th>ID</th><th>Name</th><th>Type</th><th>Protocol</th><th>Site</th><th>Status</th><th class="num">Battery</th><th>Last seen</th></tr></thead><tbody>
+    ${list.map(d=>`<tr class="click ${S.drawer===d.id?'sel':''}" data-act="asset" data-id="${d.id}" tabindex="0"><td class="mono">${d.id}</td><td>${esc(d.name)}</td><td>${TYPES[d.type].label}</td>
+      <td class="muted">${TYPES[d.type].proto}</td><td>${esc(d.site)}</td><td>${statusPill(d)}</td><td class="num">${fmtBat(d.battery)}</td><td class="mono">${fmtT(d.last)}</td></tr>`).join('')}
+    </tbody></table>` : '<p class="empty">No devices match. Clear the search or pick another type.</p>';
+}
+function updateDrawer(){
+  const el = document.getElementById('drawer'); if (!el) return;
+  const d = devById(S.drawer), u = util(d), recent = alerts.filter(a=>a.dev===d.id).slice(0,4);
+  el.innerHTML = `
+    <div class="panel-head"><h2>${d.id} · ${esc(d.name)}</h2><button class="btn sm" data-act="drawer-close">Close</button></div>
+    <dl class="kv">
+      <dt>Status</dt><dd>${statusPill(d)}</dd><dt>Type</dt><dd>${TYPES[d.type].label}</dd>
+      <dt>Hardware</dt><dd>${TYPES[d.type].vendor}</dd><dt>Firmware</dt><dd>${d.fw}</dd>
+      <dt>Protocol</dt><dd>${TYPES[d.type].proto}</dd><dt>Site</dt><dd>${esc(d.site)}</dd>
+      <dt>Location</dt><dd>${latLon(d.x,d.y)}</dd><dt>Installed</dt><dd>${d.installed}</dd>
+      <dt>RSRP / SINR</dt><dd>${d.rsrp.toFixed(1)} dBm / ${d.sinr.toFixed(1)} dB</dd>
+      <dt>Utilization</dt><dd>${utilPill(u.cls)} ${u.pct.toFixed(0)}%</dd><dt>Battery</dt><dd>${fmtBat(d.battery)}</dd>
+    </dl>
+    <div><span class="lbl">RSRP trend (dBm)</span>${spark(d.hist.rsrp,{color:css('--accent')})}</div>
+    <div><span class="lbl">Recent alerts</span>${recent.length?`<table class="data">${recent.map(a=>`<tr><td>${sevPill(a.sev)}</td><td>${esc(a.msg)}</td><td class="mono">${fmtDT(a.t)}</td></tr>`).join('')}</table>`:'<p class="muted small">No alerts for this device.</p>'}</div>`;
+}
+
+/* =========================================================================
+   FR-08 RF Surveyor log upload · FR-09 Import validation results
+   ========================================================================= */
+function viewImport(){
+  const imp = S.lastImport ? imports.find(i=>i.id===S.lastImport) : null;
+  main().innerHTML = `
+  <div class="grid">
+    <section class="panel span-5">
+      <h2>Upload RF Surveyor log</h2>
+      <div class="drop" id="drop">
+        <p><b>Drop a .csv log here</b></p>
+        <p class="muted small">or</p>
+        <div class="form-row" style="justify-content:center">
+          <label class="btn" for="fileIn">Choose file</label>
+          <input id="fileIn" type="file" accept=".csv,.txt" hidden>
+          <button class="btn" data-act="sample">Load sample log</button>
+        </div>
+        <p class="muted small">CSV or TXT, up to 5 MB</p>
+      </div>
+      ${S.upload?`<div><div class="toolbar small"><span>${esc(S.upload.name)}</span><span class="mono">${S.upload.pct}%</span></div><div class="progress"><span style="width:${S.upload.pct}%"></span></div></div>`:''}
+      ${S.importErr?`<p class="error" role="alert">${esc(S.importErr)}</p>`:''}
+      <div><span class="lbl">Expected format</span>
+        <pre class="mono small" style="background:var(--sunk);padding:10px;border-radius:6px;overflow-x:auto;margin:6px 0 0">timestamp,x,y,rsrp,sinr
+2026-10-06T09:00:00,2,3,-78.4,14.2</pre>
+        <p class="muted small" style="margin-top:6px">x and y are farm grid cells (0–${W-1}, 0–${H-1}). RSRP -140 to -44 dBm, SINR -20 to 40 dB.</p></div>
+    </section>
+    <section class="panel span-7">
+      <h2>Validation results</h2>
+      ${imp ? importResult(imp) : '<p class="empty">Upload a log to see which rows were accepted and why any were rejected.</p>'}
+    </section>
+    <section class="panel span-12">
+      <h2>Import history</h2>
+      <div class="table-wrap"><table class="data"><thead><tr><th>File</th><th>Imported</th><th>By</th><th class="num">Rows</th><th class="num">Accepted</th><th class="num">Rejected</th><th></th></tr></thead><tbody>
+      ${imports.map(i=>`<tr><td>${esc(i.name)}</td><td class="mono">${fmtDT(i.t)}</td><td>${esc(i.by)}</td><td class="num">${i.total}</td><td class="num">${i.points.length}</td>
+        <td class="num">${i.errors.length}</td><td><button class="btn sm" data-act="show-import" data-id="${i.id}">View results</button></td></tr>`).join('')}
+      </tbody></table></div>
+    </section>
+  </div>`;
+}
+function importResult(imp){
+  const pct = imp.total ? imp.points.length/imp.total*100 : 0;
+  return `<div class="tiles" style="margin:0">
+      <div class="tile"><span class="lbl">Rows read</span><span class="val">${imp.total}</span></div>
+      <div class="tile"><span class="lbl">Accepted</span><span class="val">${imp.points.length}</span><span class="sub"><span class="pill ok">${pct.toFixed(0)}%</span></span></div>
+      <div class="tile"><span class="lbl">Rejected</span><span class="val">${imp.errors.length}</span><span class="sub">${imp.errors.length?'<span class="pill crit">Fix and re-upload</span>':'<span class="pill ok">Clean</span>'}</span></div>
+    </div>
+    <p class="small muted">${esc(imp.name)} · stored as ${imp.id}. Accepted points now appear on the coverage map and in the survey comparison.</p>
+    ${imp.errors.length?`<div class="table-wrap"><table class="data"><thead><tr><th class="num">Line</th><th>Reason</th><th>Row</th></tr></thead><tbody>
+      ${imp.errors.map(e=>`<tr><td class="num">${e.line}</td><td>${esc(e.reason)}</td><td class="mono small">${esc(e.raw)}</td></tr>`).join('')}</tbody></table></div>`:''}`;
+}
+function startUpload(name, text){
+  S.importErr=''; S.upload={name,pct:0}; viewImport();
+  const iv = setInterval(()=>{
+    S.upload.pct = Math.min(100, S.upload.pct + 20);
+    if (S.view!=='import'){ if (S.upload.pct<100) return; }
+    if (S.upload.pct>=100){
+      clearInterval(iv);
+      const imp = storeImport(name, text, S.user.name);
+      S.upload=null;
+      if (imp.fatal){ S.importErr = imp.fatal; }
+      else { S.lastImport = imp.id; S.cmpId = imp.id; logAudit('Import',`Imported ${name}: ${imp.points.length} accepted, ${imp.errors.length} rejected`);
+        toast(`Imported ${imp.points.length} readings`); }
+    }
+    if (S.view==='import') viewImport();
+  }, 180);
+}
+function handleFile(f){
+  if (!f) return;
+  if (!/\.(csv|txt)$/i.test(f.name)){ S.importErr=`${f.name} is not a CSV or TXT file. Export the log from RF Surveyor as CSV.`; return viewImport(); }
+  if (f.size > 5*1024*1024){ S.importErr=`${f.name} is larger than 5 MB. Split the log into smaller files.`; return viewImport(); }
+  const r = new FileReader(); r.onload = () => startUpload(f.name, String(r.result)); r.readAsText(f);
+}
+
+/* =========================================================================
+   FR-10 Coverage heatmaps (spatiotemporal)
+   ========================================================================= */
+function viewMap(){
+  main().innerHTML = `
+  <div class="grid">
+    <section class="panel span-8">
+      <div class="toolbar">
+        <div class="chips" role="group" aria-label="Metric">
+          <button class="chip" data-act="metric" data-v="rsrp" aria-pressed="${S.metric==='rsrp'}">RSRP</button>
+          <button class="chip" data-act="metric" data-v="sinr" aria-pressed="${S.metric==='sinr'}">SINR</button></div>
+        <div class="chips" role="group" aria-label="Layer">
+          <button class="chip" data-act="layer" data-v="passive" aria-pressed="${S.layer==='passive'}">Passive telemetry</button>
+          <button class="chip" data-act="layer" data-v="survey" aria-pressed="${S.layer==='survey'}">Active survey points</button></div>
+        <label class="field" for="mapSrc">Show devices<select id="mapSrc">${SOURCES.map(([k,l])=>`<option value="${k}" ${S.mapSrc===k?'selected':''}>${l}</option>`).join('')}</select></label>
+      </div>
+      <div class="form-row" style="align-items:center">
+        <button class="btn sm" data-act="play">${S.playing?'Pause':'Play 24 h'}</button>
+        <label for="hour" class="small muted">Hour</label>
+        <input id="hour" type="range" min="0" max="23" value="${S.hour}" style="flex:1;min-width:140px">
+        <span class="mono" id="hourLbl">${String(S.hour).padStart(2,'0')}:00</span>
+      </div>
+      <div class="map-wrap"><canvas id="mapCv" aria-label="Coverage heatmap"></canvas><div class="tip" id="tip" hidden></div></div>
+      <div class="toolbar">${legendHTML(S.metric)}<span class="muted small">Dark blocks are obstacles. Triangles are towers, circles are devices. Hover for latitude and longitude.</span></div>
+      <p class="muted small">${GEO.name}, ${GEO.place} · NW corner ${latLon(0,0)} · 50 m cells · Arizona time (no daylight saving)</p>
+    </section>
+    <section class="panel span-4">
+      <h2>Field summary at <span id="hourLbl2">${String(S.hour).padStart(2,'0')}:00</span></h2>
+      <div id="fieldStats"></div>
+      <p class="muted small">Good means RSRP ≥ ${RSRP_GOOD} dBm or SINR ≥ ${SINR_GOOD} dB. Harvest crews and machinery load the network between 06:00 and 20:00, which lowers SINR.</p>
+    </section>
+  </div>`;
+  drawMap();
+}
+function surveyPoints(){ return imports.flatMap(i=>i.points); }
+function drawMap(){
+  const cv = document.getElementById('mapCv'); if (!cv) return;
+  const {ctx,c} = setupCanvas(cv), g = grid(S.hour), arr = g[S.metric];
+  if (S.layer==='passive'){
+    drawCells(ctx,c,(x,y)=>ramp(norm(S.metric,arr[y*W+x])));
+  } else {
+    drawCells(ctx,c,()=>null);
+    const pts = surveyPoints();
+    pts.forEach(p=>{ ctx.globalAlpha = p.hour===S.hour?1:.18; ctx.fillStyle=ramp(norm(S.metric,p[S.metric])); ctx.fillRect(p.x*c+1,p.y*c+1,c-2,c-2); });
+    ctx.globalAlpha=1;
+  }
+  drawOverlays(ctx,c); drawDevices(ctx,c,S.mapSrc);
+  document.getElementById('hourLbl').textContent = document.getElementById('hourLbl2').textContent = String(S.hour).padStart(2,'0')+':00';
+  const good = v => S.metric==='rsrp' ? v>=RSRP_GOOD : v>=SINR_GOOD;
+  document.getElementById('fieldStats').innerHTML = `<table class="data"><thead><tr><th>Field</th><th class="num">Avg</th><th class="num">Good</th></tr></thead><tbody>
+    ${FIELDS.map(f=>{ const cells = FIELD_CELLS.filter(i=>fieldOf(i%W,Math.floor(i/W))===f);
+      const avg = cells.reduce((a,i)=>a+arr[i],0)/cells.length, gp = cells.filter(i=>good(arr[i])).length/cells.length*100;
+      return `<tr><td>${f.name}</td><td class="num">${avg.toFixed(1)} ${unit(S.metric)}</td><td class="num">${gp.toFixed(0)}%</td></tr>`;}).join('')}</tbody></table>`;
+  cv.onmousemove = e => {
+    const r = cv.getBoundingClientRect(), x=Math.floor((e.clientX-r.left)/c), y=Math.floor((e.clientY-r.top)/c), tip=document.getElementById('tip');
+    if (x<0||y<0||x>=W||y>=H){ tip.hidden=true; return; }
+    const f=fieldOf(x,y), o=obstOf(x,y);
+    let val = `${arr[y*W+x].toFixed(1)} ${unit(S.metric)}`;
+    if (S.layer==='survey'){ const p=surveyPoints().find(p=>p.x===x&&p.y===y&&p.hour===S.hour); val = p?`${p[S.metric].toFixed(1)} ${unit(S.metric)} surveyed`:'no survey reading'; }
+    tip.textContent = `${o?o.name:f?f.name:'Headquarters yard'} · ${latLon(x,y)} · ${val}`;
+    tip.hidden=false; tip.style.left = Math.min(e.clientX-r.left+12, r.width-tip.offsetWidth-4)+'px'; tip.style.top=(e.clientY-r.top+12)+'px';
+  };
+  cv.onmouseleave = () => { document.getElementById('tip').hidden=true; };
+}
+
+/* =========================================================================
+   FR-11 Active survey vs passive telemetry
+   ========================================================================= */
+function compareRows(imp, m){
+  return imp.points.map(p=>{ const pas = grid(p.hour)[m][p.y*W+p.x]; return {...p, pas, sur:p[m], diff:p[m]-pas}; });
+}
+function viewCompare(){
+  const imp = imports.find(i=>i.id===S.cmpId) || imports[0];
+  if (!imp){ main().innerHTML='<section class="panel"><p class="empty">No survey has been imported yet. Upload an RF Surveyor log first.</p></section>'; return; }
+  const m=S.cmpMetric, rows=compareRows(imp,m), n=rows.length;
+  const mean = rows.reduce((a,r)=>a+r.diff,0)/n, rmse=Math.sqrt(rows.reduce((a,r)=>a+r.diff*r.diff,0)/n);
+  const thr = m==='rsrp'?6:3, worse = rows.filter(r=>r.diff<=-thr).length;
+  const top = [...rows].sort((a,b)=>a.diff-b.diff).slice(0,8);
+  main().innerHTML = `
+  <section class="toolbar" style="margin-bottom:16px">
+    <label class="field" for="cmpSel">Survey<select id="cmpSel">${imports.map(i=>`<option value="${i.id}" ${i.id===imp.id?'selected':''}>${esc(i.name)}</option>`).join('')}</select></label>
+    <div class="chips" role="group" aria-label="Metric">
+      <button class="chip" data-act="cmetric" data-v="rsrp" aria-pressed="${m==='rsrp'}">RSRP</button>
+      <button class="chip" data-act="cmetric" data-v="sinr" aria-pressed="${m==='sinr'}">SINR</button></div>
+  </section>
+  <section class="tiles">
+    <div class="tile"><span class="lbl">Matched points</span><span class="val">${n}</span><span class="sub">same cell, same hour</span></div>
+    <div class="tile"><span class="lbl">Mean difference</span><span class="val">${mean>0?'+':''}${mean.toFixed(1)}</span><span class="sub">${unit(m)}, survey minus passive</span></div>
+    <div class="tile"><span class="lbl">RMSE</span><span class="val">${rmse.toFixed(1)}</span><span class="sub">${unit(m)}</span></div>
+    <div class="tile"><span class="lbl">Survey much weaker</span><span class="val">${worse}</span><span class="sub"><span class="pill ${worse?'warn':'ok'}">${(worse/n*100).toFixed(0)}%</span> ≥ ${thr} ${unit(m)} below</span></div>
+  </section>
+  <div class="grid">
+    <section class="panel span-6"><h2>Passive telemetry at survey points</h2><div class="map-wrap"><canvas id="cvPas"></canvas></div></section>
+    <section class="panel span-6"><h2>Active survey readings</h2><div class="map-wrap"><canvas id="cvSur"></canvas></div></section>
+    <section class="panel span-12">
+      <div class="panel-head"><h2>Largest gaps</h2>${legendHTML(m)}</div>
+      <div class="table-wrap"><table class="data"><thead><tr><th>Time</th><th>Cell</th><th>Location</th><th class="num">Passive</th><th class="num">Survey</th><th class="num">Gap</th></tr></thead><tbody>
+      ${top.map(r=>{const f=fieldOf(r.x,r.y); return `<tr><td class="mono">${fmtT(r.t)}</td><td class="mono">X${r.x} Y${r.y}</td><td>${f?f.name:'Headquarters yard'}</td>
+        <td class="num">${r.pas.toFixed(1)}</td><td class="num">${r.sur.toFixed(1)}</td><td class="num"><span class="pill ${r.diff<=-thr?'warn':'neutral'}">${r.diff.toFixed(1)} ${unit(m)}</span></td></tr>`;}).join('')}
+      </tbody></table></div>
+      <p class="muted small">Large negative gaps cluster where the passive model misses local obstacles. Those cells are candidates for a new survey pass or an extra access point.</p>
+    </section>
+  </div>`;
+  [['cvPas','pas'],['cvSur','sur']].forEach(([id,k])=>{
+    const {ctx,c} = setupCanvas(document.getElementById(id)); drawCells(ctx,c,()=>null);
+    rows.forEach(r=>{ ctx.fillStyle=ramp(norm(m,r[k])); ctx.fillRect(r.x*c+1,r.y*c+1,c-2,c-2); });
+    drawOverlays(ctx,c); drawTowers(ctx,c);
+  });
+}
+
+/* =========================================================================
+   FR-12 AP Placement Advisor (line of sight + coverage)
+   ========================================================================= */
+function apSignal(ap,x,y){
+  const ax=ap.x+.5, ay=ap.y+.5, cx=x+.5, cy=y+.5, d=Math.hypot(cx-ax,cy-ay);
+  let v = -56 - 25*Math.log10(1+d); if (blockedBy(ax,ay,cx,cy)) v -= 14; return v;
+}
+function withAp(ap){
+  const g=grid(AP_HOUR), r=new Float32Array(g.rsrp); if (!ap) return r;
+  const L=load(AP_HOUR);
+  for (const i of FIELD_CELLS){ const v=apSignal(ap,i%W,Math.floor(i/W))-3*L; if (v>r[i]) r[i]=v; }
+  return r;
+}
+const coverage = r => FIELD_CELLS.filter(i=>r[i]>=RSRP_GOOD).length / FIELD_CELLS.length * 100;
+function backhaul(ap){
+  const ts = TOWERS.map(t=>({t, d:Math.hypot(t.x-ap.x,t.y-ap.y), b:blockedBy(ap.x+.5,ap.y+.5,t.x+.5,t.y+.5)})).sort((a,b)=>a.d-b.d);
+  return ts.find(x=>!x.b && x.d<=26) || {...ts[0], far:!ts[0].b && ts[0].d>26};
+}
+function viewAP(){
+  const base = coverage(withAp(null));
+  let stats = '<p class="empty">Click a cell on the map to place a candidate access point, or let the advisor suggest one.</p>';
+  if (S.ap){
+    const cov = coverage(withAp(S.ap)), bh = backhaul(S.ap), los = !bh.b && !bh.far;
+    const f = fieldOf(S.ap.x,S.ap.y);
+    stats = `<dl class="kv">
+      <dt>Location</dt><dd>${f?f.name:'Headquarters yard'} · ${latLon(S.ap.x,S.ap.y)}</dd>
+      <dt>Backhaul</dt><dd>${bh.t.id}, ${bh.d.toFixed(1)} cells away</dd>
+      <dt>Line of sight</dt><dd>${los?'<span class="pill ok">Clear</span>':bh.b?`<span class="pill crit">Blocked by ${bh.b.name}</span>`:'<span class="pill warn">Too far (over 26 cells)</span>'}</dd>
+      <dt>Coverage before</dt><dd>${base.toFixed(1)}% of field area</dd>
+      <dt>Coverage after</dt><dd>${cov.toFixed(1)}% <span class="pill ${cov-base>=3?'ok':'neutral'}">+${(cov-base).toFixed(1)} pts</span></dd></dl>
+      <p class="small">${los ? (cov-base>=3 ? 'Good candidate. The site has clear backhaul and noticeably extends coverage.' : 'Backhaul is clear, but this spot adds little coverage. Try a weaker area of the map.')
+        : 'Move the access point. Without a clear path to a tower it cannot carry traffic back to the network.'}</p>`;
+  }
+  main().innerHTML = `
+  <div class="grid">
+    <section class="panel span-8">
+      <div class="toolbar"><span class="small muted">RSRP at busy hour (${AP_HOUR}:00) with the candidate AP added</span>
+        <div class="form-row"><button class="btn sm primary" data-act="ap-best">Suggest best spot</button><button class="btn sm" data-act="ap-clear" ${S.ap?'':'disabled'}>Clear</button></div></div>
+      <div class="map-wrap"><canvas id="apCv" style="cursor:crosshair" aria-label="Click to place an access point"></canvas></div>
+      ${legendHTML('rsrp')}
+    </section>
+    <section class="panel span-4"><h2>Placement check</h2>${stats}
+      <p class="muted small">Coverage counts field cells at or above ${RSRP_GOOD} dBm. Backhaul needs a clear path to a tower within 26 cells.</p></section>
+  </div>`;
+  const cv = document.getElementById('apCv'), {ctx,c} = setupCanvas(cv), r = withAp(S.ap);
+  drawCells(ctx,c,(x,y)=>fieldOf(x,y)&&!obstOf(x,y)?ramp(norm('rsrp',r[y*W+x])):null);
+  drawOverlays(ctx,c); drawTowers(ctx,c);
+  if (S.ap){
+    const bh = backhaul(S.ap), ok = !bh.b && !bh.far, ax=(S.ap.x+.5)*c, ay=(S.ap.y+.5)*c;
+    ctx.save(); ctx.setLineDash([5,4]); ctx.lineWidth=2; ctx.strokeStyle = ok?css('--ok'):css('--crit');
+    ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo((bh.t.x+.5)*c,(bh.t.y+.5)*c); ctx.stroke(); ctx.restore();
+    const s=Math.max(7,c*.65); ctx.beginPath(); ctx.moveTo(ax,ay-s); ctx.lineTo(ax+s,ay); ctx.lineTo(ax,ay+s); ctx.lineTo(ax-s,ay); ctx.closePath();
+    ctx.fillStyle=css('--accent'); ctx.fill(); ctx.strokeStyle=css('--surface'); ctx.lineWidth=2; ctx.stroke();
+  }
+  cv.onclick = e => { const rc=cv.getBoundingClientRect(), x=Math.floor((e.clientX-rc.left)/c), y=Math.floor((e.clientY-rc.top)/c);
+    if (x<0||y<0||x>=W||y>=H) return;
+    if (obstOf(x,y)){ toast(`That cell is inside the ${obstOf(x,y).name}. Pick open ground.`); return; }
+    S.ap={x,y}; logAudit('Placement query',`Checked AP at X${x} Y${y}`); viewAP(); };
+}
+function bestSpot(){
+  let best=null, bestCov=-1;
+  for (let y=1;y<H-1;y+=2) for (let x=1;x<W-1;x+=2){
+    if (obstOf(x,y)) continue; const bh=backhaul({x,y}); if (bh.b||bh.far) continue;
+    const cov=coverage(withAp({x,y})); if (cov>bestCov){ bestCov=cov; best={x,y}; }
+  }
+  return best;
+}
+
+/* =========================================================================
+   FR-13 Reports & dataset export
+   ========================================================================= */
+function uptimeFor(id,days){ const m = outages[id].slice(-days).reduce((a,v)=>a+v,0); return {pct:100-m/(days*1440)*100, mins:m, count:outages[id].slice(-days).filter(v=>v>0).length}; }
+function uptimeNetwork(days){ return devices.reduce((a,d)=>a+uptimeFor(d.id,days).pct,0)/devices.length; }
+function viewReports(){
+  const days=S.range, rows=devices.map(d=>({d,...uptimeFor(d.id,days)})).sort((a,b)=>a.pct-b.pct);
+  const net = uptimeNetwork(days), below = rows.filter(r=>r.pct<99.5).length;
+  const since = new Date(Date.now()-days*864e5);
+  const inRange = alerts.filter(a=>a.t>=since);
+  const daily = Array.from({length:days},(_,k)=>{ const i=90-days+k; return devices.reduce((a,d)=>a+(100-outages[d.id][i]/1440*100),0)/devices.length; });
+  main().innerHTML = `
+  <section class="toolbar" style="margin-bottom:16px">
+    <div class="chips" role="group" aria-label="Report range">${[7,30,90].map(n=>`<button class="chip" data-act="range" data-v="${n}" aria-pressed="${days===n}">Last ${n} days</button>`).join('')}</div>
+    <span class="muted small">${since.toLocaleDateString()} to ${new Date().toLocaleDateString()}</span>
+  </section>
+  <section class="tiles">
+    <div class="tile"><span class="lbl">Network uptime</span><span class="val">${net.toFixed(2)}%</span><span class="sub"><span class="pill ${net>=99.5?'ok':'warn'}">${net>=99.5?'Meets':'Below'} 99.5% SLA</span></span></div>
+    <div class="tile"><span class="lbl">Devices below SLA</span><span class="val">${below}</span><span class="sub">of ${devices.length}</span></div>
+    <div class="tile"><span class="lbl">Outage events</span><span class="val">${rows.reduce((a,r)=>a+r.count,0)}</span><span class="sub">${(rows.reduce((a,r)=>a+r.mins,0)/60).toFixed(1)} hours total</span></div>
+    <div class="tile"><span class="lbl">Survey readings</span><span class="val">${surveyPoints().length}</span><span class="sub">from ${imports.length} imported log${imports.length===1?'':'s'}</span></div>
+  </section>
+  <div class="grid">
+    <section class="panel span-7">
+      <h2>Daily network uptime (%)</h2>
+      ${spark(daily,{min:Math.min(98,...daily),max:100,color:css('--accent'),w:560,h:130,fmt:v=>v.toFixed(1)})}
+      <h2>Uptime by device</h2>
+      <div class="table-wrap"><table class="data"><thead><tr><th>Device</th><th>Site</th><th class="num">Uptime</th><th class="num">Outages</th><th class="num">Down time</th><th></th></tr></thead><tbody>
+      ${rows.map(r=>`<tr><td>${r.d.id} <span class="muted">${esc(r.d.name)}</span></td><td>${esc(r.d.site)}</td><td class="num">${r.pct.toFixed(2)}%</td>
+        <td class="num">${r.count}</td><td class="num">${(r.mins/60).toFixed(1)} h</td><td>${r.pct<99.5?'<span class="pill warn">Below SLA</span>':'<span class="pill ok">OK</span>'}</td></tr>`).join('')}
+      </tbody></table></div>
+    </section>
+    <section class="panel span-5">
+      <h2>Health summary</h2>
+      <p>Across the last ${days} days the network ran at ${net.toFixed(2)}% uptime. ${below?`${below} device${below>1?'s':''} fell below the 99.5% target, led by ${esc(rows[0].d.name)} at ${rows[0].pct.toFixed(2)}%.`:'Every device met the 99.5% target.'}
+        ${inRange.length} alerts were raised in this period, ${inRange.filter(a=>a.sev==='crit').length} of them critical.</p>
+      <h2>Export a dataset</h2>
+      <div class="form-row">
+        <label class="field" for="expSet">Dataset<select id="expSet">
+          ${[['telemetry','Device telemetry snapshot'],['alerts','Alert history'],['survey','RF survey readings'],['uptime',`Uptime, last ${days} days`]].map(([k,l])=>`<option value="${k}" ${S.expSet===k?'selected':''}>${l}</option>`).join('')}</select></label>
+        <label class="field" for="expFmt">Format<select id="expFmt"><option value="csv" ${S.expFmt==='csv'?'selected':''}>CSV</option><option value="json" ${S.expFmt==='json'?'selected':''}>JSON</option></select></label>
+        <button class="btn primary" data-act="export">Generate</button>
+      </div>
+      ${S.expText?`<textarea id="expOut" readonly aria-label="Export output">${esc(S.expText)}</textarea>
+        <div class="toolbar"><span class="muted small">${S.expText.split('\n').length} lines</span><button class="btn sm" data-act="copy">Copy to clipboard</button></div>`:''}
+    </section>
+  </div>`;
+}
+function buildExport(){
+  let rows;
+  if (S.expSet==='telemetry') rows = devices.map(d=>({id:d.id,name:d.name,type:d.type,source:TYPES[d.type].src,status:d.status,site:d.site,rsrp_dbm:+d.rsrp.toFixed(1),sinr_db:+d.sinr.toFixed(1),throughput_mbps:+d.thr.toFixed(4),battery_pct:d.battery==null?null:+d.battery.toFixed(0),last_seen:d.last.toISOString()}));
+  if (S.expSet==='alerts') rows = alerts.map(a=>({id:a.id,raised:a.t.toISOString(),severity:a.sev,type:a.kind,device:a.dev,detail:a.msg,acknowledged_by:a.ack?a.ack.by:null}));
+  if (S.expSet==='survey') rows = imports.flatMap(i=>i.points.map(p=>({file:i.name,timestamp:p.t.toISOString(),x:p.x,y:p.y,field:(fieldOf(p.x,p.y)||{name:'Headquarters yard'}).name,rsrp_dbm:p.rsrp,sinr_db:p.sinr})));
+  if (S.expSet==='uptime') rows = devices.map(d=>{const u=uptimeFor(d.id,S.range); return {device:d.id,name:d.name,range_days:S.range,uptime_pct:+u.pct.toFixed(3),outages:u.count,outage_minutes:u.mins};});
+  if (S.expFmt==='json') return JSON.stringify(rows,null,2);
+  const keys = Object.keys(rows[0]||{}), q = v => v==null?'':/[",\n]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:String(v);
+  return [keys.join(','), ...rows.map(r=>keys.map(k=>q(r[k])).join(','))].join('\n');
+}
+
+/* =========================================================================
+   FR-14 Audit log viewer
+   ========================================================================= */
+function viewAudit(){
+  const acts = [...new Set(audit.map(a=>a.act))];
+  main().innerHTML = `
+  <section class="panel">
+    <div class="toolbar"><div class="form-row">
+      <label class="field" for="auditQ">Search<input id="auditQ" type="search" placeholder="User or detail" value="${esc(S.auditQ)}"></label>
+      <label class="field" for="auditAct">Action<select id="auditAct"><option value="all">All actions</option>${acts.map(a=>`<option ${S.auditAct===a?'selected':''}>${esc(a)}</option>`).join('')}</select></label>
+    </div><span class="muted small">Entries are append-only and kept in the data warehouse audit store.</span></div>
+    <div class="table-wrap" id="auditTable"></div>
+  </section>`;
+  updateAudit();
+}
+function updateAudit(){
+  const q=S.auditQ.toLowerCase(), list=audit.filter(a=>(S.auditAct==='all'||a.act===S.auditAct)&&(!q||(a.user+' '+a.detail).toLowerCase().includes(q)));
+  document.getElementById('auditTable').innerHTML = list.length ? `<table class="data"><thead><tr><th>Time</th><th>User</th><th>Role</th><th>Action</th><th>Detail</th></tr></thead><tbody>
+    ${list.map(a=>`<tr><td class="mono">${fmtDT(a.t)}</td><td>${esc(a.user)}</td><td class="muted">${esc(ROLES[a.role]||a.role)}</td><td><span class="pill neutral">${esc(a.act)}</span></td><td>${esc(a.detail)}</td></tr>`).join('')}
+    </tbody></table>` : '<p class="empty">No entries match.</p>';
+}
+
+/* =========================================================================
+   FR-15 User & role administration
+   ========================================================================= */
+function viewUsers(){
+  main().innerHTML = `
+  <div class="grid">
+    <section class="panel span-12">
+      <div class="table-wrap"><table class="data"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead><tbody>
+      ${users.map(u=>{const self=u.id===S.user.id; return `<tr><td>${esc(u.name)}${self?' <span class="muted small">(you)</span>':''}</td><td class="mono small">${esc(u.email)}</td>
+        <td><select data-role-user="${u.id}" aria-label="Role for ${esc(u.name)}" ${self?'disabled':''}>${Object.entries(ROLES).map(([k,l])=>`<option value="${k}" ${u.role===k?'selected':''}>${l}</option>`).join('')}</select></td>
+        <td>${u.active?'<span class="pill ok">Active</span>':'<span class="pill neutral">Deactivated</span>'}</td><td class="mono">${fmtDT(u.last)}</td>
+        <td>${self?'':`<button class="btn sm" data-act="toggle-user" data-id="${u.id}">${u.active?'Deactivate':'Reactivate'}</button>`}</td></tr>`;}).join('')}
+      </tbody></table></div>
+      <p class="muted small">You cannot change your own role or deactivate yourself. Role changes apply at the user's next sign-in.</p>
+    </section>
+    <section class="panel span-12">
+      <h2>Add a user</h2>
+      <form id="userForm" class="form-row" novalidate>
+        <label class="field" for="nuName">Full name<input id="nuName" required></label>
+        <label class="field" for="nuEmail">Email<input id="nuEmail" type="email" required></label>
+        <label class="field" for="nuRole">Role<select id="nuRole">${Object.entries(ROLES).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label>
+        <button class="btn primary" type="submit">Add user</button>
+      </form>
+      ${S.userErr?`<p class="error" role="alert">${esc(S.userErr)}</p>`:''}
+      <div><span class="lbl">What each role can open</span>
+        <div class="table-wrap"><table class="data"><thead><tr><th>View</th>${Object.keys(ROLES).map(r=>`<th>${ROLES[r].split(' ')[0]}</th>`).join('')}</tr></thead><tbody>
+        ${VIEWS.map(v=>`<tr><td>${v.label}</td>${Object.keys(ROLES).map(r=>`<td>${v.roles.includes(r)?'<span class="pill ok">Yes</span>':'<span class="muted">-</span>'}</td>`).join('')}</tr>`).join('')}
+        </tbody></table></div></div>
+    </section>
+  </div>`;
+}
+
+/* ---------- Events ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act;
+  if (a==='demo'){ S.loginEmail=b.dataset.email; S.loginErr=''; renderLogin(); const p=document.getElementById('lgPass'); p.value='demo'; p.focus(); return; }
+  if (a==='nav'){ S.view=b.dataset.view; S.drawer=null; renderApp(); return; }
+  if (a==='logout'){ logAudit('Sign out','Signed out'); S.user=null; S.loginEmail=''; renderLogin(); return; }
+  if (a==='pause'){ S.paused=!S.paused; b.textContent=S.paused?'Resume stream':'Pause stream'; updateLive(); return; }
+  if (a==='src'){ S.src=b.dataset.src; viewLive(); return; }
+  if (a==='asev'){ S.alertSev=b.dataset.v; viewAlerts(); return; }
+  if (a==='astat'){ S.alertStatus=b.dataset.v; viewAlerts(); return; }
+  if (a==='ack'){ const al=alerts.find(x=>x.id===b.dataset.id); if (al&&!al.ack){ ackAlert(al); toast(`${al.id} acknowledged`); } updateAlerts(); updateBadge(); return; }
+  if (a==='ackall'){ const l=filteredAlerts().filter(x=>!x.ack); l.forEach(ackAlert); toast(l.length?`${l.length} alerts acknowledged`:'Nothing to acknowledge'); updateAlerts(); updateBadge(); return; }
+  if (a==='asset'){ S.drawer=b.dataset.id; viewAssets(); return; }
+  if (a==='drawer-close'){ S.drawer=null; viewAssets(); return; }
+  if (a==='sample'){ startUpload('rf_survey_sample_'+new Date().toISOString().slice(0,10)+'.csv', sampleLog()); return; }
+  if (a==='show-import'){ S.lastImport=b.dataset.id; S.importErr=''; viewImport(); return; }
+  if (a==='metric'){ S.metric=b.dataset.v; viewMap(); return; }
+  if (a==='layer'){ S.layer=b.dataset.v; viewMap(); return; }
+  if (a==='play'){ if (S.playing){ clearInterval(S.playing); S.playing=null; b.textContent='Play 24 h'; }
+    else { S.playing=setInterval(()=>{ S.hour=(S.hour+1)%24; const h=document.getElementById('hour'); if(h) h.value=S.hour; drawMap(); },900); b.textContent='Pause'; } return; }
+  if (a==='cmetric'){ S.cmpMetric=b.dataset.v; viewCompare(); return; }
+  if (a==='ap-best'){ b.disabled=true; b.textContent='Searching…'; setTimeout(()=>{ S.ap=bestSpot(); logAudit('Placement query',`Advisor suggested X${S.ap.x} Y${S.ap.y}`); viewAP(); toast(`Suggested spot: X${S.ap.x} Y${S.ap.y}`); },30); return; }
+  if (a==='ap-clear'){ S.ap=null; viewAP(); return; }
+  if (a==='range'){ S.range=+b.dataset.v; S.expText=''; viewReports(); return; }
+  if (a==='export'){ S.expText=buildExport(); logAudit('Export',`Generated ${S.expSet} dataset (${S.expFmt.toUpperCase()})`); viewReports(); toast('Export ready'); return; }
+  if (a==='copy'){ const t=document.getElementById('expOut');
+    navigator.clipboard.writeText(S.expText).then(()=>toast('Copied to clipboard'), ()=>{ t.select(); toast('Press Ctrl+C or Cmd+C to copy the selected text'); }); return; }
+  if (a==='toggle-user'){ const u=users.find(x=>x.id===+b.dataset.id); u.active=!u.active; logAudit('User change',`${u.active?'Reactivated':'Deactivated'} ${u.name}`); toast(`${u.name} ${u.active?'reactivated':'deactivated'}`); viewUsers(); return; }
+});
+document.addEventListener('keydown', e => { if (e.key==='Enter' && e.target.matches('tr[data-act="asset"]')) e.target.click(); });
+document.addEventListener('input', e => {
+  const t=e.target;
+  if (t.id==='assetQ'){ S.assetQ=t.value; updateAssetTable(); }
+  if (t.id==='auditQ'){ S.auditQ=t.value; updateAudit(); }
+  if (t.id==='hour'){ S.hour=+t.value; drawMap(); }
+});
+document.addEventListener('change', e => {
+  const t=e.target;
+  if (t.id==='selDev'){ S.selDev=t.value; updateLive(); }
+  if (t.id==='assetType'){ S.assetType=t.value; updateAssetTable(); }
+  if (t.id==='mapSrc'){ S.mapSrc=t.value; drawMap(); }
+  if (t.id==='cmpSel'){ S.cmpId=t.value; viewCompare(); }
+  if (t.id==='expSet'){ S.expSet=t.value; }
+  if (t.id==='expFmt'){ S.expFmt=t.value; }
+  if (t.id==='auditAct'){ S.auditAct=t.value; updateAudit(); }
+  if (t.id==='fileIn'){ handleFile(t.files[0]); }
+  if (t.dataset.roleUser){ const u=users.find(x=>x.id===+t.dataset.roleUser), old=u.role; u.role=t.value;
+    logAudit('Role change',`${u.name}: ${ROLES[old]} to ${ROLES[u.role]}`); toast(`${u.name} is now ${ROLES[u.role]}`); }
+});
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  if (e.target.id==='loginForm') doLogin(document.getElementById('lgEmail').value, document.getElementById('lgPass').value);
+  if (e.target.id==='assetForm'){
+    const name=document.getElementById('naName').value.trim(), type=document.getElementById('naType').value,
+      x=+document.getElementById('naX').value, y=+document.getElementById('naY').value;
+    if (!name){ S.assetErr='Give the device a name.'; return viewAssets(); }
+    if (!Number.isInteger(x)||!Number.isInteger(y)||x<0||x>=W||y<0||y>=H){ S.assetErr=`Grid X must be 0 to ${W-1} and Y must be 0 to ${H-1}.`; return viewAssets(); }
+    if (obstOf(x,y)){ S.assetErr=`X${x} Y${y} is inside the ${obstOf(x,y).name}. Choose open ground.`; return viewAssets(); }
+    const prefix={modem:'M',gnss:'G',lora:'L',wifi:'W'}[type], id=prefix+(devices.filter(d=>d.id[0]===prefix).length+1);
+    const cap=TYPES[type].cap; addDevice(id,name,type,x,y,cap*0.5,(type==='gnss'||type==='lora')?100:null,new Date().toISOString().slice(0,10));
+    outages[id]=Array(90).fill(0); refreshDevice(devById(id),new Date().getHours());
+    logAudit('Asset',`Registered ${id} ${name}`); S.assetErr=''; S.drawer=id; viewAssets(); toast(`${id} registered`);
+  }
+  if (e.target.id==='userForm'){
+    const name=document.getElementById('nuName').value.trim(), email=document.getElementById('nuEmail').value.trim(), role=document.getElementById('nuRole').value;
+    if (!name){ S.userErr='Enter the person\'s full name.'; return viewUsers(); }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ S.userErr='Enter a valid email address, like name@agnet.edu.'; return viewUsers(); }
+    if (users.some(u=>u.email.toLowerCase()===email.toLowerCase())){ S.userErr='A user with that email already exists.'; return viewUsers(); }
+    users.push({id:users.length+1,name,email,role,active:true,last:new Date()});
+    logAudit('User change',`Added ${name} as ${ROLES[role]}`); S.userErr=''; viewUsers(); toast(`${name} added. Demo password is "demo".`);
+  }
+});
+document.addEventListener('dragover', e => { const d=e.target.closest&&e.target.closest('#drop'); if (d){ e.preventDefault(); d.classList.add('over'); } });
+document.addEventListener('dragleave', e => { const d=e.target.closest&&e.target.closest('#drop'); if (d) d.classList.remove('over'); });
+document.addEventListener('drop', e => { const d=e.target.closest&&e.target.closest('#drop'); if (d){ e.preventDefault(); d.classList.remove('over'); handleFile(e.dataTransfer.files[0]); } });
+
+function updateBadge(){ const b=document.getElementById('navBadge'); if (b){ const n=openAlerts(); b.textContent=n; b.hidden=!n; } }
+function redrawCanvases(){ if (!S.user) return; if (S.view==='map') drawMap(); if (S.view==='compare') viewCompare(); if (S.view==='ap') viewAP(); }
+let rz; window.addEventListener('resize', ()=>{ clearTimeout(rz); rz=setTimeout(redrawCanvases,150); });
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redrawCanvases); } catch(_){}
+new MutationObserver(redrawCanvases).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+/* ---------- Boot ---------- */
+for (let i=0;i<30;i++) tick();            // warm up history so trends render at once
+streamRows.length = Math.min(streamRows.length, 24);
+setInterval(()=>{
+  tick();
+  if (!S.user) return;
+  const c=document.getElementById('clock'); if (c) c.textContent=fmtT(new Date());
+  updateBadge();
+  if (S.view==='live') updateLive();
+  if (S.view==='alerts') updateAlerts();
+  if (S.view==='assets') updateDrawer();
+}, 2000);
+renderLogin();
+})();
+</script>

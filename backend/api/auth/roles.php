@@ -3,24 +3,24 @@
 # Author: Simon Gawar
 # Date: 2026-11-03
 
+/*
+| Role management (AG_NETWORK_OPERATOR only)
+|
+| GET    /api/auth/roles.php
+| POST   /api/auth/roles.php   {"name", "description"}
+| PUT    /api/auth/roles.php   {"role_id", "name"?, "description"?}
+| DELETE /api/auth/roles.php   {"role_id"}   (only when no user has the role)
+*/
+
 require_once dirname(__DIR__, 2) . '/autoload.php';
 
-const INPUT_STREAM = 'php://input';
+$method = Request::allow('GET', 'POST', 'PUT', 'DELETE');
 
-$user = AuthMiddleware::verify();
-
-RoleMiddleware::check(
-    $user['role'],
-    [
-        ROLE_AG_NETWORK_OPERATOR
-    ]
-);
+$user = AuthMiddleware::requireRole([ROLE_AG_NETWORK_OPERATOR]);
 
 $conn = (new Database())->connect();
 
 $model = new Role($conn);
-
-$method = $_SERVER['REQUEST_METHOD'];
 
 switch ($method) {
 
@@ -28,68 +28,66 @@ switch ($method) {
 
         Response::success(
             'Roles',
-            $model->getAll()
+            $conn->query("SELECT * FROM roles ORDER BY role_id")->fetchAll(PDO::FETCH_ASSOC)
         );
-
-        break;
 
     case 'POST':
 
-        $data = json_decode(
-            file_get_contents(INPUT_STREAM),
-            true
-        );
+        $data = Request::json();
+        Request::requireFields($data, ['name']);
 
-        $id = $model->create($data);
+        $name = strtoupper(trim((string) $data['name']));
 
-        Response::success(
-            'Role Created',
-            ['role_id' => $id]
-        );
+        if (!preg_match('/^[A-Z][A-Z0-9_]{2,49}$/', $name)) {
+            Response::error('name must be 3-50 upper-case letters, digits or underscores', 400);
+        }
 
-        break;
+        if ($model->findByName($name)) {
+            Response::error('Role already exists', 409);
+        }
+
+        $id = $model->create([
+            'name' => $name,
+            'description' => $data['description'] ?? null
+        ]);
+
+        AuditHelper::log($user['user_id'], 'CREATE', 'ROLE', $id, "Created role {$name}");
+
+        Response::success('Role Created', ['role_id' => $id], 201);
 
     case 'PUT':
 
-        $data = json_decode(
-            file_get_contents(INPUT_STREAM),
-            true
-        );
+        $data = Request::json();
+        $id = Request::id($data, 'role_id');
 
-        $model->update(
-            $data['role_id'],
-            $data
-        );
+        if (!$model->exists($id)) {
+            Response::error('Role not found', 404);
+        }
 
-        Response::success(
-            'Role Updated'
-        );
+        if (!$model->update($id, $data)) {
+            Response::error('Nothing to update', 400);
+        }
 
-        break;
+        AuditHelper::log($user['user_id'], 'UPDATE', 'ROLE', $id, 'Updated role');
+
+        Response::success('Role Updated');
 
     case 'DELETE':
 
-        $data = json_decode(
-            file_get_contents(INPUT_STREAM),
-            true
-        );
+        $data = Request::json();
+        $id = Request::id($data, 'role_id');
 
-        $model->delete(
-            $data['role_id']
-        );
+        if (!$model->exists($id)) {
+            Response::error('Role not found', 404);
+        }
 
-        Response::success(
-            'Role Deleted'
-        );
+        if ($model->userCount($id) > 0) {
+            Response::error('Role is assigned to users and cannot be deleted', 409);
+        }
 
-        break;
+        $model->delete($id);
 
-    default:
+        AuditHelper::log($user['user_id'], 'DELETE', 'ROLE', $id, 'Deleted role');
 
-        Response::error(
-            'Method Not Allowed',
-            405
-        );
-
-        break;
+        Response::success('Role Deleted');
 }

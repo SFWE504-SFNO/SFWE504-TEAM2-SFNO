@@ -1,6 +1,14 @@
 <?php
 
-require_once dirname(__DIR__, 2). '/autoload.php';
+/*
+| GET /api/network/heatmap.php   (any signed-in user)
+| RF measurements with a location. Optional: ?import_id=3
+*/
+
+require_once dirname(__DIR__, 2)
+. '/autoload.php';
+
+Request::allow('GET');
 
 RateLimitMiddleware::check();
 
@@ -11,19 +19,19 @@ $conn =
     (new Database())
     ->connect();
 
-$sql = "
-SELECT
-    latitude,
-    longitude,
-    rsrp,
-    sinr
-FROM rf_measurements
-ORDER BY recorded_at DESC
-";
+$model =
+    new NetworkAnalytics($conn);
 
-$stmt = $conn->query($sql);
+$importId =
+    Request::id(
+        $_GET,
+        'import_id',
+        false
+    );
 
 Response::success(
     'Coverage Heatmap Data',
-    $stmt->fetchAll(PDO::FETCH_ASSOC)
+    $model->getHeatmapData(
+        $importId
+    )
 );

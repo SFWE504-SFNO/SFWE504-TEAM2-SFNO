@@ -1,59 +1,32 @@
 <?php
-
 # Author: Simon Gawar
 # Date: 2026-11-03
 
+/*
+| POST /api/ingest/peplink.php   — Peplink router
+| Header: X-API-KEY: <key from /api/gateway/registerClient.php>
+|
+| Body (single reading):
+|   {"asset_id": 1, "metric_code": "RSRP", "value": -97.5, "device_timestamp": "2026-11-27 10:00:00"}
+| Body (several readings):
+|   {"identifier": "PEP001", "metrics": [{"metric_code": "RSRP", "value": -97.5}, {"metric_code": "SINR", "value": 4.2}]}
+|
+| See helpers/TelemetryIngest.php for every accepted field.
+| New readings are checked against the alert rules straight away.
+*/
+
 require_once dirname(__DIR__, 2) . '/autoload.php';
 
-$conn = (new Database())->connect();
+Request::allow('POST');
 
-$data = json_decode(
-    file_get_contents("php://input"),
-    true
+RateLimitMiddleware::check(600, 'ingest');
+
+$client = ApiKeyMiddleware::verify();
+
+$result = TelemetryIngest::handle($client, 'PEPLINK');
+
+Response::success(
+    'Telemetry Received Successfully',
+    $result,
+    201
 );
-
-try {
-
-    $sql = "
-    INSERT INTO telemetry_records
-    (
-        asset_id,
-        metric_id,
-        metric_value,
-        source_system,
-        quality_flag,
-        device_timestamp
-    )
-    VALUES
-    (
-        :asset_id,
-        :metric_id,
-        :metric_value,
-        :source_system,
-        :quality_flag,
-        :device_timestamp
-    )
-    ";
-
-    $stmt = $conn->prepare($sql);
-
-    $stmt->execute([
-        ':asset_id'         => $data['asset_id'],
-        ':metric_id'        => $data['metric_id'],
-        ':metric_value'     => $data['metric_value'],
-        ':source_system'    => $data['source_system'],
-        ':quality_flag'     => $data['quality_flag'],
-        ':device_timestamp' => $data['device_timestamp']
-    ]);
-
-    Response::success(
-        'Telemetry Received Successfully'
-    );
-
-} catch (Exception $e) {
-
-    Response::error(
-        $e->getMessage(),
-        500
-    );
-}

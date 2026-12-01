@@ -1,44 +1,24 @@
 <?php
-
 # Author: Simon Gawar
 # Date: 2026-11-19
 
+/*
+| GET /api/alerts/view.php?id=5   (any signed-in user)
+| Returns the alert with its status/severity history.
+*/
+
 require_once dirname(__DIR__, 2). '/autoload.php';
+
+Request::allow('GET');
 
 RateLimitMiddleware::check();
 
-$user = AuthMiddleware::verify();
+AuthMiddleware::verify();
 
-if (!isset($_GET['id'])) {
-
-    Response::error(
-        'Alert ID is required',
-        400
-    );
-
-    exit;
-}
-
-$conn =
-    (new Database())
-    ->connect();
-
-$model =
-    new Alert($conn);
-
-$alert =
-    $model->getById(
-        (int) $_GET['id']
-    );
+$alert = (new Alert((new Database())->connect()))->findDetailed(Request::id($_GET, 'id'));
 
 if (!$alert) {
-
-    Response::error(
-        'Alert not found',
-        404
-    );
-
-    exit;
+    Response::error('Alert not found', 404);
 }
 
 Response::success(

@@ -1,27 +1,19 @@
 <?php
 
-require_once __DIR__ . '/vendor/autoload.php';
+/*
+| GET /backend/test_autoload.php -> checks that Composer packages and project classes load
+*/
 
-header('Content-Type: application/json');
+require_once __DIR__ . '/autoload.php';
 
-try {
+$checks = [
+    'firebase/php-jwt' => class_exists(\Firebase\JWT\JWT::class),
+    'dompdf/dompdf' => class_exists(\Dompdf\Dompdf::class),
+    'project classes' => class_exists('User') && class_exists('RateLimitMiddleware') && class_exists('AlertEngine')
+];
 
-    $db = new Database();
-
-    $conn = $db->connect();
-
-    $user = new User($conn);
-
-    echo json_encode([
-        'success' => true,
-        'message' => 'Composer Autoload Working'
-    ]);
-
-} catch (Exception $e) {
-
-    echo json_encode([
-        'success' => false,
-        'message' => $e->getMessage()
-    ]);
+if (in_array(false, $checks, true)) {
+    Response::error('Autoload problem. Run "composer install" in the backend folder.', 500, $checks);
 }
 
+Response::success('Composer Autoload Working', $checks);

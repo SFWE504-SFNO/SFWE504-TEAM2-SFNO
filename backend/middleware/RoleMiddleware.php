@@ -3,25 +3,20 @@
 class RoleMiddleware
 {
     public static function check(
-        string $userRole,
+        ?string $userRole,
         array $allowedRoles
     ): void {
 
         if (
+            $userRole === null ||
             !in_array(
                 $userRole,
-                $allowedRoles
+                $allowedRoles,
+                true
             )
         ) {
 
-            http_response_code(403);
-
-            echo json_encode([
-                "success" => false,
-                "message" => "Access Denied"
-            ]);
-
-            exit;
+            Response::error('Access Denied', 403);
         }
     }
 }

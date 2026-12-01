@@ -1,0 +1,15 @@
+# Pass the Authorization header (Bearer token) through to PHP on Apache/XAMPP
+<IfModule mod_setenvif.c>
+    SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+</IfModule>
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+</IfModule>
+
+# Never serve dependency, config or generated files directly
+<IfModule mod_rewrite.c>
+    RewriteRule ^(vendor|config|helpers|middleware|models|exceptions|cron|storage)(/|$) - [F,L]
+    RewriteRule ^composer\.(json|lock)$ - [F,L]
+</IfModule>

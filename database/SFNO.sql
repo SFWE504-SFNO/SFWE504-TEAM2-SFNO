@@ -1,7 +1,18 @@
 -- SFNO Database Schema Synchronization & Integration
--- Target: MySQL 8.0+ / PHP 8 Backend Integration
+-- Target: MySQL 8.0+ / MariaDB 10.4+ (XAMPP) / PHP 8 Backend Integration
 -- Author: Tousar
 -- Description: Complete synchronized schema covering RBAC, Assets, Telemetry, Alerts, RF Imports, Reports, Audit Logs, and API Clients.
+--
+-- Import: phpMyAdmin > Import > SFNO.sql   (or: mysql -u root < SFNO.sql)
+-- The script creates the SFNO database itself and is safe to run more than once.
+--
+-- Seed accounts (change these passwords after the first login):
+--   admin@sfno.com       / Admin123   (AG_NETWORK_OPERATOR)
+--   tech@sfno.com        / Tech1234   (FIELD_TECHNICIAN)
+--   researcher@sfno.com  / Research1  (AG_RESEARCHER)
+
+-- CREATE DATABASE IF NOT EXISTS SFNO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE SFNO;
 
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
@@ -58,10 +69,10 @@ CREATE TABLE IF NOT EXISTS assets (
     category_id INT NOT NULL,
     name VARCHAR(150) NOT NULL,
     identifier VARCHAR(100) NOT NULL UNIQUE, -- MAC address, Serial Number (Peplink, MikroTik, RF, Gateways)
-    source_type VARCHAR(50) DEFAULT 'GATEWAY', -- 'PEPLINK', 'MIKROTIK', 'RF_EQUIPMENT', 'GATEWAY', 'EXTERNAL'
+    source_type VARCHAR(50) DEFAULT 'GATEWAY', -- 'PEPLINK', 'MIKROTIK', 'RF_EQUIPMENT', 'GATEWAY', 'SENSOR', 'EXTERNAL'
     ip_address VARCHAR(45) DEFAULT NULL,
     location VARCHAR(255) DEFAULT NULL,
-    status VARCHAR(50) NOT NULL DEFAULT 'ACTIVE',
+    status VARCHAR(50) NOT NULL DEFAULT 'ONLINE', -- 'ONLINE', 'OFFLINE', 'MAINTENANCE', 'RETIRED'
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_asset_category FOREIGN KEY (category_id) REFERENCES asset_categories(category_id) ON DELETE RESTRICT,
@@ -85,8 +96,8 @@ CREATE TABLE IF NOT EXISTS telemetry_records (
     asset_id INT NOT NULL,
     metric_id INT NOT NULL,
     value DOUBLE NOT NULL,
-    raw_payload JSON DEFAULT NULL,
-    recorded_at DATETIME NOT NULL,
+    raw_payload JSON DEFAULT NULL, -- source_system, quality_flag and the original device payload
+    recorded_at DATETIME NOT NULL, -- device timestamp
     ingested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_telemetry_asset FOREIGN KEY (asset_id) REFERENCES assets(asset_id) ON DELETE CASCADE,
     CONSTRAINT fk_telemetry_metric FOREIGN KEY (metric_id) REFERENCES telemetry_metrics(metric_id) ON DELETE RESTRICT,
@@ -165,14 +176,17 @@ CREATE TABLE IF NOT EXISTS rf_measurements (
     import_id INT NOT NULL,
     asset_id INT DEFAULT NULL,
     frequency_mhz DOUBLE NOT NULL,
-    power_dbm DOUBLE NOT NULL,
+    power_dbm DOUBLE NOT NULL,          -- received power (RSRP)
     noise_floor_dbm DOUBLE DEFAULT NULL,
-    snr_db DOUBLE DEFAULT NULL,
+    snr_db DOUBLE DEFAULT NULL,         -- signal quality (SINR)
+    latitude DOUBLE DEFAULT NULL,       -- survey position, used by coverage heatmaps
+    longitude DOUBLE DEFAULT NULL,
     measured_at DATETIME NOT NULL,
     CONSTRAINT fk_rf_measurement_import FOREIGN KEY (import_id) REFERENCES rf_imports(import_id) ON DELETE CASCADE,
     CONSTRAINT fk_rf_measurement_asset FOREIGN KEY (asset_id) REFERENCES assets(asset_id) ON DELETE SET NULL,
     INDEX idx_rf_measured_at (measured_at),
-    INDEX idx_rf_frequency (frequency_mhz)
+    INDEX idx_rf_frequency (frequency_mhz),
+    INDEX idx_rf_location (latitude, longitude)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================
@@ -213,7 +227,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 CREATE TABLE IF NOT EXISTS api_clients (
     client_id INT AUTO_INCREMENT PRIMARY KEY,
     client_name VARCHAR(100) NOT NULL,
-    source_type VARCHAR(50) NOT NULL DEFAULT 'EXTERNAL', -- 'PEPLINK', 'MIKROTIK', 'GATEWAY', 'EXTERNAL'
+    source_type VARCHAR(50) NOT NULL DEFAULT 'EXTERNAL', -- 'PEPLINK', 'MIKROTIK', 'GATEWAY', 'RF_EQUIPMENT', 'EXTERNAL'
     api_key VARCHAR(64) NOT NULL UNIQUE,
     secret_hash VARCHAR(255) NOT NULL,
     is_active TINYINT(1) NOT NULL DEFAULT 1,
@@ -267,7 +281,7 @@ END //
 DELIMITER ;
 
 CREATE OR REPLACE VIEW vw_active_alerts_summary AS
-SELECT 
+SELECT
     a.alert_id,
     a.status,
     a.severity,
@@ -285,3 +299,56 @@ LEFT JOIN users u ON a.acknowledged_by = u.user_id
 WHERE a.status <> 'CLOSED';
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+-- ============================================================================
+-- 10. Seed Data (INSERT IGNORE keeps the script safe to run again)
+-- ============================================================================
+INSERT IGNORE INTO roles (role_id, name, description) VALUES
+    (1, 'AG_NETWORK_OPERATOR', 'Manages users, roles, alert rules, API clients and network operations'),
+    (2, 'FIELD_TECHNICIAN', 'Deploys and maintains field devices, updates assets, responds to alerts'),
+    (3, 'AG_RESEARCHER', 'Analyzes telemetry and RF data, generates and exports reports');
+
+INSERT IGNORE INTO permissions (permission_id, name, slug, description) VALUES
+    (1, 'Manage users', 'users.manage', 'Create, update and deactivate users and roles'),
+    (2, 'Manage assets', 'assets.manage', 'Create, update and delete assets'),
+    (3, 'View telemetry', 'telemetry.view', 'Read telemetry and RF data'),
+    (4, 'Manage alerts', 'alerts.manage', 'Acknowledge, escalate and close alerts'),
+    (5, 'Manage alert rules', 'alert_rules.manage', 'Create and change alert thresholds'),
+    (6, 'Generate reports', 'reports.generate', 'Generate and export reports'),
+    (7, 'View audit logs', 'audit.view', 'Read the audit trail'),
+    (8, 'Manage API clients', 'gateway.manage', 'Register API clients and read API logs');
+
+INSERT IGNORE INTO role_permissions (role_id, permission_id) VALUES
+    (1,1),(1,2),(1,3),(1,4),(1,5),(1,6),(1,7),(1,8),
+    (2,2),(2,3),(2,4),
+    (3,3),(3,6);
+
+INSERT IGNORE INTO users (user_id, username, email, password_hash, role_id, is_active) VALUES
+    (1, 'admin', 'admin@sfno.com', '$2y$10$PGA5GAmcbu4Amk8NNeN9K.nBGdoKh/wvJnEglJNVNkmPmuzeN0MIS', 1, 1),
+    (2, 'tech', 'tech@sfno.com', '$2y$10$0XrPpscIxl3v/0Ff6Hpjs./dGTFsrnQXbNM/2L5lPOI4p4UbEvk7a', 2, 1),
+    (3, 'researcher', 'researcher@sfno.com', '$2y$10$sRRl/w1q33CgTCp5GSCbA.B.QiAvS2YvgoF662IF8njCYaxAEO2mS', 3, 1);
+
+INSERT IGNORE INTO asset_categories (category_id, name, description) VALUES
+    (1, 'Cellular Router', 'Peplink and MikroTik routers and modems'),
+    (2, 'Gateway', 'LoRaWAN and field network gateways'),
+    (3, 'Sensor', 'Soil, weather and IoT sensors'),
+    (4, 'RF Equipment', 'RF survey and spectrum monitoring equipment');
+
+INSERT IGNORE INTO telemetry_metrics (metric_id, name, code, unit, description) VALUES
+    (1, 'Signal Strength (RSRP)', 'RSRP', 'dBm', 'Reference signal received power'),
+    (2, 'Signal Quality (SINR)', 'SINR', 'dB', 'Signal to interference plus noise ratio'),
+    (3, 'Throughput', 'THROUGHPUT', 'Mbps', 'Measured data throughput'),
+    (4, 'Battery Level', 'BATTERY', '%', 'Remaining battery charge'),
+    (5, 'Latency', 'LATENCY', 'ms', 'Round-trip latency to the core network');
+
+INSERT IGNORE INTO assets (asset_id, category_id, name, identifier, source_type, ip_address, location, status) VALUES
+    (1, 1, 'Peplink MAX BR1 Pro 5G - Truck 07', 'PEP001', 'PEPLINK', '10.0.1.7', 'Block 3', 'ONLINE'),
+    (2, 1, 'MikroTik hAP ax3 - Pump Station', 'MT001', 'MIKROTIK', '10.0.2.1', 'Headquarters yard', 'ONLINE'),
+    (3, 2, 'LoRaWAN Gateway North', 'GW001', 'GATEWAY', '10.0.3.1', 'Block 1', 'ONLINE'),
+    (4, 3, 'Soil Probe D2', 'SNS-D2', 'SENSOR', NULL, 'Block 4', 'OFFLINE');
+
+INSERT IGNORE INTO alert_rules (rule_id, name, metric_id, operator, threshold, severity, is_active) VALUES
+    (1, 'Weak signal (RSRP below -100 dBm)', 1, '<', -100, 'WARNING', 1),
+    (2, 'Poor signal quality (SINR below 0 dB)', 2, '<', 0, 'CRITICAL', 1),
+    (3, 'Low battery (below 20%)', 4, '<', 20, 'WARNING', 1),
+    (4, 'High latency (above 200 ms)', 5, '>', 200, 'WARNING', 1);

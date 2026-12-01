@@ -1,12 +1,18 @@
 <?php
 
+/*
+| GET /api/reports/list.php   (any signed-in user)   Optional: ?report_type=TELEMETRY
+*/
+
 require_once dirname(__DIR__, 2) . '/autoload.php';
 
-$conn = (new Database())->connect();
+Request::allow('GET');
 
-$model = new Report($conn);
+AuthMiddleware::verify();
+
+$model = new Report((new Database())->connect());
 
 Response::success(
     "Reports",
-    $model->getAll()
+    $model->listDetailed($_GET['report_type'] ?? null)
 );

@@ -1,72 +1,41 @@
 <?php
 
-require_once '../../vendor/autoload.php';
-require_once '../../config/database.php';
+/*
+| GET /api/reports/exportPdf.php   (any signed-in user)
+| Same datasets and filters as exportCsv.php, as a PDF (Dompdf).
+| Default: telemetry -> SFNO_Telemetry_Report.pdf
+*/
 
-use Dompdf\Dompdf;
+require_once dirname(__DIR__, 2) . '/autoload.php';
 
-$conn = (new Database())->connect();
+Request::allow('GET');
 
-$sql = "
-SELECT
-    telemetry_id,
-    asset_id,
-    metric_id,
-    metric_value,
-    recorded_at
-FROM telemetry_records
-ORDER BY recorded_at DESC
-LIMIT 500
-";
+$user = AuthMiddleware::verify();
 
-$stmt = $conn->query($sql);
+$type = strtoupper($_GET['dataset'] ?? 'TELEMETRY');
 
-$rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-$html = '
-<h1>SFNO Telemetry Report</h1>
-
-<table border="1" cellpadding="5" cellspacing="0" width="100%">
-<tr>
-    <th>ID</th>
-    <th>Asset</th>
-    <th>Metric</th>
-    <th>Value</th>
-    <th>Recorded At</th>
-</tr>
-';
-
-foreach ($rows as $row) {
-
-    $html .= '
-    <tr>
-        <td>' . $row['telemetry_id'] . '</td>
-        <td>' . $row['asset_id'] . '</td>
-        <td>' . $row['metric_id'] . '</td>
-        <td>' . $row['metric_value'] . '</td>
-        <td>' . $row['recorded_at'] . '</td>
-    </tr>';
+if ($type === 'AUDIT' && $user['role'] !== ROLE_AG_NETWORK_OPERATOR) {
+    Response::error('Access Denied', 403);
 }
 
-$html .= '</table>';
+$filters = ReportData::filtersFromQuery();
+$filters['limit'] = min($filters['limit'] ?? 500, 2000); // keep PDFs printable
 
-$dompdf = new Dompdf();
+$rows = ReportData::rows((new Database())->connect(), $type, $filters);
 
-$dompdf->loadHtml($html);
-
-$dompdf->setPaper(
-    'A4',
-    'landscape'
+$pdf = ReportData::toPdf(
+    'SFNO ' . ucwords(strtolower(str_replace('_', ' ', $type))) . ' Report',
+    $rows,
+    $user['username'] ?? $user['email']
 );
 
-$dompdf->render();
+AuditHelper::log($user['user_id'], 'EXPORT', 'REPORT', null, "Exported {$type} as PDF (" . count($rows) . ' rows)');
 
-$dompdf->stream(
-    'SFNO_Telemetry_Report.pdf',
-    [
-        'Attachment' => true
-    ]
-);
+$name = 'SFNO_' . ucwords(strtolower($type), '_') . '_Report.pdf';
 
+header('Content-Type: application/pdf');
+header('Content-Disposition: attachment; filename="' . $name . '"');
+header('Content-Length: ' . strlen($pdf));
 
-
+echo $pdf;
+exit;

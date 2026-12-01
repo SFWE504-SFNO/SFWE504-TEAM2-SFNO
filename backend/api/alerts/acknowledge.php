@@ -1,38 +1,36 @@
 <?php
-
 # Author:Simon Gawar
 # Date: 2026-11-03
-require_once dirname(__DIR__, 2) . '/autoload.php';
-
-$conn = (new Database())->connect();
-
-$model = new Alert($conn);
-
-$data = json_decode(
-    file_get_contents("php://input"),
-    true
-);
-
-if (!$data || !isset($data['alert_id'])) {
-    Response::error('Alert ID is required', 400);
-    exit;
-}
 
 /*
- * Get currently authenticated user
- * Replace this with your JWT/Auth implementation
- */
-$userId = Auth::user()['user_id'];
+| PUT /api/alerts/acknowledge.php   (AG_NETWORK_OPERATOR, FIELD_TECHNICIAN)
+| Body: {"alert_id": 5, "notes"?: "Checking the antenna"}
+| ACTIVE -> ACKNOWLEDGED. Records who acknowledged it and when.
+*/
 
-$model->update(
-    $data['alert_id'],
-    [
-        'status' => 'ACKNOWLEDGED',
-        'acknowledged_at' => date('Y-m-d H:i:s'),
-        'acknowledged_by' => $userId
-    ]
-);
+require_once dirname(__DIR__, 2) . '/autoload.php';
+
+Request::allow('PUT', 'POST');
+
+[$user, $data, $model, $alert] = AlertAction::load([ROLE_AG_NETWORK_OPERATOR, ROLE_FIELD_TECHNICIAN]);
+
+if ($alert['status'] !== 'ACTIVE') {
+    Response::error("Only ACTIVE alerts can be acknowledged (this one is {$alert['status']})", 409);
+}
+
+$id = (int) $alert['alert_id'];
+
+$model->update($id, [
+    'status' => 'ACKNOWLEDGED',
+    'acknowledged_at' => date('Y-m-d H:i:s'),
+    'acknowledged_by' => $user['user_id']
+]);
+
+$model->noteLatestHistory($id, $user['user_id'], AlertAction::note($data) ?? 'Acknowledged');
+
+AuditHelper::log($user['user_id'], 'ACKNOWLEDGE', 'ALERT', $id, 'Acknowledged alert');
 
 Response::success(
-    "Alert Acknowledged"
+    "Alert Acknowledged",
+    $model->findDetailed($id)
 );

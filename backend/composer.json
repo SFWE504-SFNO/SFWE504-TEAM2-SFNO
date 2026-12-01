@@ -12,7 +12,9 @@
             "config/",
             "helpers/",
             "middleware/",
-            "models/"
+            "models/",
+            "exceptions/"
         ]
-    }
+    },
+    "license": "proprietary"
 }

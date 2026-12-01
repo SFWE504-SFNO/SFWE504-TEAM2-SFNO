@@ -1,47 +1,30 @@
 <?php
+
+/*
+| GET /api/reports/exportCsv.php   (any signed-in user)
+| Streams a CSV download. Optional: ?dataset=telemetry|alerts|rf_summary|audit
+|   &asset_id=1&metric_id=1&from=2026-11-01&to=2026-11-28&limit=5000
+| Default dataset: telemetry -> telemetry_report.csv
+*/
+
 require_once dirname(__DIR__, 2) . '/autoload.php';
 
-$conn = (new Database())->connect();
+Request::allow('GET');
 
-header('Content-Type: text/csv');
-header(
-    'Content-Disposition: attachment; filename="telemetry_report.csv"'
-);
+$user = AuthMiddleware::verify();
 
-$output = fopen('php://output', 'w');
+$type = strtoupper($_GET['dataset'] ?? 'TELEMETRY');
 
-fputcsv($output, [
-    'Telemetry ID',
-    'Asset ID',
-    'Metric ID',
-    'Metric Value',
-    'Recorded At'
-]);
-
-$sql = "
-SELECT
-    telemetry_id,
-    asset_id,
-    metric_id,
-    metric_value,
-    recorded_at
-FROM telemetry_records
-ORDER BY recorded_at DESC
-";
-
-$stmt = $conn->query($sql);
-
-while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-
-    fputcsv($output, [
-        $row['telemetry_id'],
-        $row['asset_id'],
-        $row['metric_id'],
-        $row['metric_value'],
-        $row['recorded_at']
-    ]);
+if ($type === 'AUDIT' && $user['role'] !== ROLE_AG_NETWORK_OPERATOR) {
+    Response::error('Access Denied', 403);
 }
 
-fclose($output);
+$rows = ReportData::rows((new Database())->connect(), $type, ReportData::filtersFromQuery());
 
+AuditHelper::log($user['user_id'], 'EXPORT', 'REPORT', null, "Exported {$type} as CSV (" . count($rows) . ' rows)');
+
+header('Content-Type: text/csv; charset=utf-8');
+header('Content-Disposition: attachment; filename="' . strtolower($type) . '_report.csv"');
+
+echo ReportData::toCsv($rows);
 exit;

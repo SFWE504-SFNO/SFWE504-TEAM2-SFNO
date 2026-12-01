@@ -1,32 +1,28 @@
 <?php
-# Author:Simon Gawar
-# Date: 2026-11-03
 
+# Author: Simon Gawar
+# updated Date: 2026-11-28
 
-require_once dirname(__DIR__, 2) . '/autoload.php';
+require_once dirname(__DIR__, 2)
+. '/autoload.php';
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+Request::allow('POST');
 
-    Response::error(
-        'POST request required',
-        405
-    );
-
-    exit;
-}
-
-$db = new Database();
-$conn = $db->connect();
-
-$data = json_decode(
-    file_get_contents("php://input"),
-    true
+RateLimitMiddleware::check(
+    30,
+    'login'
 );
 
+$data = Request::json();
+
 if (
-    !$data ||
-    !isset($data['email']) ||
-    !isset($data['password'])
+    Validator::missing(
+        $data,
+        [
+            'email',
+            'password'
+        ]
+    )
 ) {
 
     Response::error(
@@ -37,13 +33,40 @@ if (
     exit;
 }
 
-$userModel = new User($conn);
+$conn =
+    (new Database())
+    ->connect();
 
-$user = $userModel->findByEmail(
-    trim($data['email'])
-);
+$userModel =
+    new User($conn);
 
-if (!$user) {
+$user =
+    $userModel->findByEmail(
+        trim(
+            (string) $data['email']
+        )
+    );
+
+if (
+    !$user ||
+    !password_verify(
+        (string) $data['password'],
+        $user['password_hash']
+    )
+) {
+
+    AuditHelper::log(
+        $user['user_id'] ?? null,
+        'LOGIN_FAILED',
+        'USER',
+        isset($user['user_id'])
+            ? (int) $user['user_id']
+            : null,
+        'Failed login for ' .
+        trim(
+            (string) $data['email']
+        )
+    );
 
     Response::error(
         'Invalid credentials',
@@ -54,34 +77,59 @@ if (!$user) {
 }
 
 if (
-    !password_verify(
-        $data['password'],
-        $user['password_hash']
-    )
+    (int) $user['is_active']
+    !== 1
 ) {
 
     Response::error(
-        'Invalid credentials',
-        401
+        'This account is deactivated. Please contact an administrator.',
+        403
     );
 
     exit;
 }
 
-$token = JwtHelper::generateToken(
-    $user
+$token =
+    JwtHelper::generateToken(
+        $user
+    );
+
+ApiLogger::setUser(
+    (int) $user['user_id']
+);
+
+AuditHelper::log(
+    (int) $user['user_id'],
+    'LOGIN',
+    'USER',
+    (int) $user['user_id'],
+    'Signed in successfully'
 );
 
 Response::success(
     'Login successful',
     [
         'token' => $token,
+
+        'expires_in' =>
+            JWT_EXPIRATION,
+
         'user' => [
-            'user_id' => $user['user_id'],
-            'first_name' => $user['first_name'],
-            'last_name' => $user['last_name'],
-            'email' => $user['email'],
-            'role_id' => $user['role_id']
+
+            'user_id' =>
+                (int) $user['user_id'],
+
+            'username' =>
+                $user['username'],
+
+            'email' =>
+                $user['email'],
+
+            'role_id' =>
+                (int) $user['role_id'],
+
+            'role' =>
+                $user['role_name']
         ]
     ]
 );

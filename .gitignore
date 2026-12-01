@@ -1,0 +1,4 @@
+backend/storage/reports/*
+backend/storage/backups/*
+!backend/storage/reports/.gitkeep
+!backend/storage/backups/.gitkeep

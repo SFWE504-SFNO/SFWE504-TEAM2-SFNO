@@ -1,6 +1,14 @@
 <?php
 
-require_once dirname(__DIR__, 2). '/autoload.php';
+/*
+| GET /api/network/surveyComparison.php   (any signed-in user)
+| One row per RF survey import: measurement count, average/min power, average SNR, weak points.
+*/
+
+require_once dirname(__DIR__, 2)
+. '/autoload.php';
+
+Request::allow('GET');
 
 RateLimitMiddleware::check();
 
@@ -11,20 +19,10 @@ $conn =
     (new Database())
     ->connect();
 
-$sql = "
-SELECT
-    import_id,
-    COUNT(*) AS measurements,
-    AVG(rsrp) AS avg_rsrp,
-    AVG(sinr) AS avg_sinr
-FROM rf_measurements
-GROUP BY import_id
-ORDER BY import_id DESC
-";
-
-$stmt = $conn->query($sql);
+$model =
+    new NetworkAnalytics($conn);
 
 Response::success(
     'Survey Comparison',
-    $stmt->fetchAll(PDO::FETCH_ASSOC)
+    $model->compareSurveys()
 );

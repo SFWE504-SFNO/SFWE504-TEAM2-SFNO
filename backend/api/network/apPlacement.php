@@ -1,36 +1,56 @@
 <?php
 
-require_once dirname(__DIR__, 2). '/autoload.php';
+/*
+| GET /api/network/apPlacement.php   (AG_NETWORK_OPERATOR, FIELD_TECHNICIAN)
+| Locations whose average received power is below the threshold, weakest
+| first: candidates for a new access point. Optional: ?threshold=-95
+*/
+
+require_once dirname(__DIR__, 2)
+. '/autoload.php';
+
+Request::allow('GET');
 
 RateLimitMiddleware::check();
 
 $user =
     AuthMiddleware::verify();
 
+RoleMiddleware::check(
+    $user['role'],
+    [
+        ROLE_AG_NETWORK_OPERATOR,
+        ROLE_FIELD_TECHNICIAN
+    ]
+);
+
+$threshold =
+    $_GET['threshold']
+    ?? -95;
+
+if (
+    !Validator::numeric(
+        $threshold
+    )
+) {
+
+    Response::error(
+        'threshold must be a number',
+        400
+    );
+
+    exit;
+}
+
 $conn =
     (new Database())
     ->connect();
 
-$sql = "
-SELECT
-    latitude,
-    longitude,
-    AVG(rsrp) AS avg_rsrp,
-    AVG(sinr) AS avg_sinr
-FROM rf_measurements
-GROUP BY
-    latitude,
-    longitude
-HAVING AVG(rsrp) < -95
-ORDER BY avg_rsrp ASC
-";
+$model =
+    new NetworkAnalytics($conn);
 
-$stmt = $conn->query($sql);
-
-$recommendations =
-    $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-Response::success(
-    'AP Placement Recommendations',
-    $recommendations
+Response::success( 'AP Placement Recommendations', $model->getApRecommendations(
+        (float) $threshold
+    )
 );
+

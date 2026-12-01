@@ -1,12 +1,14 @@
 <?php
 
-require_once __DIR__ .'/../vendor/autoload.php';
-
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
 
 class JwtHelper
 {
+    /**
+     * $user must include user_id, email and role_name
+     * (User::findByEmail() returns all three).
+     */
     public static function generateToken(
         array $user
     ): string {
@@ -14,7 +16,10 @@ class JwtHelper
         $payload = [
 
             'user_id' =>
-                $user['user_id'],
+                (int) $user['user_id'],
+
+            'username' =>
+                $user['username'],
 
             'email' =>
                 $user['email'],
@@ -36,6 +41,10 @@ class JwtHelper
         );
     }
 
+    /**
+     * Returns the decoded payload, or stops with 401 when the token is
+     * missing a part, has a bad signature, or has expired.
+     */
     public static function verifyToken(
         string $token
     ): array {
@@ -53,17 +62,12 @@ class JwtHelper
 
             return (array) $decoded;
 
-        } catch(Exception $e) {
+        } catch (Throwable $e) {
 
-            http_response_code(401);
-
-            echo json_encode([
-                'success' => false,
-                'message' => 'Invalid token'
-            ]);
-
-            exit;
+            Response::error(
+                'Invalid or expired token',
+                401
+            );
         }
     }
 }
-

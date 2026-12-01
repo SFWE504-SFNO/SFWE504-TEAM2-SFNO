@@ -1,17 +1,23 @@
 <?php
 
+/*
+| GET /api/telemetry/byAsset.php?asset_id=1   (any signed-in user)
+*/
 
 require_once dirname(__DIR__, 2) . '/autoload.php';
 
-$conn =
-(new Database())->connect();
+Request::allow('GET');
 
-$model =
-new TelemetryRecord($conn);
+AuthMiddleware::verify();
+
+$conn = (new Database())->connect();
+$assetId = Request::id($_GET, 'asset_id');
+
+if (!(new Asset($conn))->exists($assetId)) {
+    Response::error('Asset not found', 404);
+}
 
 Response::success(
     "Telemetry",
-    $model->getByAsset(
-        $_GET['asset_id']
-    )
+    (new TelemetryRecord($conn))->getByAsset($assetId, Request::limit(100))
 );
