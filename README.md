@@ -1,19 +1,23 @@
-## Smart Farm Network Operations (SFNO)
+# Smart Farm Network Operations (SFNO)
+
+**Version:** 1.2.0
 
 SFNO is a web-based Smart Farm Network Operations platform developed by SFWE504 Team 2. The platform provides authentication, asset management, telemetry monitoring, network analytics, alert management, audit logging, reporting, and gateway integration.
 
+## Repository
+
+https://github.com/SFWE504-SFNO/SFWE504-TEAM2-SFNO.git
+
 ---
 
-# 1.Project Structure
+# 1. Project Structure
 
 ```text
 SFWE504-TEAM2-SFNO/
 │
 ├── .github/
 ├── .vscode/
-│
 ├── backend/
-│   │
 │   ├── api/
 │   │   ├── alerts/
 │   │   ├── assets/
@@ -24,41 +28,23 @@ SFWE504-TEAM2-SFNO/
 │   │   ├── network/
 │   │   ├── reports/
 │   │   └── telemetry/
-│   │
 │   ├── config/
-│   │   ├── constants.php
-│   │   └── database.php
-│   │
 │   ├── cron/
 │   ├── exceptions/
 │   ├── helpers/
 │   ├── middleware/
 │   ├── models/
 │   ├── storage/
-│   │   ├── logs/
-│   │   ├── uploads/
-│   │   └── exports/
-│   │
 │   ├── vendor/
-│   ├── .htaccess
 │   ├── autoload.php
 │   ├── composer.json
-│   ├── composer.lock
 │   └── index.php
-│
 ├── database/
-│   ├── sfno.sql
-│
+│   └── sfno.sql
 ├── frontend/
-│   ├── agtech-hmi.html
-│
+│   └── agtech-hmi.html
 ├── tests/
-│   ├── backend/
-│   ├── integration/
-│   └── postman/
-│
 ├── docs/
-├── .gitignore
 └── README.md
 ```
 
@@ -67,27 +53,42 @@ SFWE504-TEAM2-SFNO/
 # 2. System Features
 
 ## Authentication
-- JWT-based authentication
-- Login and logout
-- Role-based access control
-- Protected API endpoints
+- JWT Authentication
+- Login and Logout
+- Role-Based Access Control
+- Protected API Endpoints
 
 ## Asset Management
-- Register assets
-- Update assets
-- Delete assets
-- View asset inventory
+- Register Assets
+- View Assets
+- Update Assets
+- Delete Assets
 
 ## Telemetry Monitoring
-- Device telemetry collection
-- Status monitoring
-- Sensor data management
+- Telemetry Collection
+- Asset Telemetry History
+- Metric-Based Queries
+- Monitoring Dashboard
 
 ## Alert Management
-- Alert generation
-- Alert acknowledgment
-- Alert escalation
-- Alert closure
+- Alert Generation
+- Alert Acknowledgement
+- Alert Escalation
+- Alert Closure
+
+## Reporting
+- Operational Reports
+- Network Reports
+- CSV Export
+- PDF Export
+
+## Network Analytics
+- Network Health (FR-4)
+- Network Utilization (FR-7)
+- Coverage Heatmaps (FR-11)
+- Survey Comparison (FR-12)
+- AP Placement Analysis (FR-13)
+- AP Placement Recommendations (FR-14)
 
 ## Audit Logging
 - LOGIN
@@ -99,23 +100,13 @@ SFWE504-TEAM2-SFNO/
 - ESCALATE
 - CLOSE
 
-## Reporting
-- Operational reports
-- Asset reports
-- Network reports
-
-## Network Analytics
-- Heatmaps
-- Survey Comparison
-- AP Placement Analysis
-
 ---
 
 # 3. Technology Stack
 
 ## Backend
 - PHP 8+
-- MySQL
+- MariaDB / MySQL
 - Composer
 - Apache
 - JWT Authentication
@@ -125,43 +116,38 @@ SFWE504-TEAM2-SFNO/
 - CSS3
 - JavaScript
 
-## Infrastructure
+## Tools
 - XAMPP
-- MySQL Database
+- phpMyAdmin
+- Postman
 - GitHub
 
 ---
 
 # 4. Installation Guide
 
-## Step 1: Install Software
-
-Install:
-
+## Prerequisites
 - XAMPP
-- Git
 - Composer
+- Git
 - VS Code
+- Postman
 
-## Step 2: Clone Repository
+## Clone Repository
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/SFWE504-SFNO/SFWE504-TEAM2-SFNO.git
 cd SFWE504-TEAM2-SFNO
 ```
 
-## Step 3: Install Dependencies
+## Install Dependencies
 
 ```bash
 cd backend
 composer install
 ```
 
-## Step 4: Create Database
-
-Open phpMyAdmin.
-
-Create database:
+## Create Database
 
 ```sql
 CREATE DATABASE sfno;
@@ -170,16 +156,10 @@ CREATE DATABASE sfno;
 Import:
 
 ```text
-database/schema.sql
+database/sfno.sql
 ```
 
-Optionally import:
-
-```text
-database/seed.sql
-```
-
-## Step 5: Configure Database Connection
+## Configure Database
 
 Update:
 
@@ -187,20 +167,9 @@ Update:
 backend/config/database.php
 ```
 
-Example:
-
-```php
-private $host = 'localhost';
-private $db_name = 'sfno';
-private $username = 'root';
-private $password = '';
-```
-
 ---
 
 # 5. XAMPP Deployment
-
-## Copy Project
 
 Copy project to:
 
@@ -208,16 +177,9 @@ Copy project to:
 C:\xampp\htdocs\SFNO
 ```
 
-## Start Services
-
 Start:
-
 - Apache
-- MySQL
-
-from the XAMPP Control Panel.
-
-## Verify Deployment
+- MySQL / MariaDB
 
 Frontend:
 
@@ -236,172 +198,138 @@ http://localhost/SFNO/backend/
 # 6. API Endpoints
 
 ## Authentication
-
-```http
 POST /api/auth/login.php
-POST /api/auth/logout.php
-```
 
 ## Assets
-
-```http
-GET    /api/assets/list.php
-GET    /api/assets/view.php
-POST   /api/assets/create.php
-PUT    /api/assets/update.php
+GET /api/assets/list.php
+GET /api/assets/view.php
+POST /api/assets/create.php
+PUT /api/assets/update.php
 DELETE /api/assets/delete.php
-```
-
-## Telemetry
-
-```http
-GET  /api/telemetry/list.php
-POST /api/telemetry/create.php
-```
 
 ## Alerts
-
-```http
-GET  /api/alerts/list.php
+GET /api/alerts/list.php
 POST /api/alerts/acknowledge.php
 POST /api/alerts/escalate.php
 POST /api/alerts/close.php
-```
 
-## Reports
-
-```http
-GET /api/reports/list.php
-```
+## Telemetry
+GET /api/telemetry/list.php
+GET /api/telemetry/view.php
+GET /api/telemetry/byAsset.php
+GET /api/telemetry/byMetric.php
+GET /api/telemetry/history.php
 
 ## Network Analytics
-
-```http
+GET /api/network/health.php
+GET /api/network/utilization.php
 GET /api/network/heatmap.php
 GET /api/network/surveyComparison.php
 GET /api/network/apPlacement.php
-```
+
+## Reports
+GET /api/reports/list.php
 
 ## Audit Logs
-
-```http
 GET /api/audit/logs.php
-```
 
 ---
 
-# 7. Authentication Testing
+# 7. Requirements Verification Summary
 
-1. Login using:
+## Functional Requirements Verified
 
-```http
-POST /api/auth/login.php
-```
+- FR-1 Login
+- FR-4 Network Health
+- FR-7 Network Utilization
+- FR-11 Heatmap
+- FR-12 Survey Comparison
+- FR-13 AP Placement Analysis
+- FR-14 AP Placement Recommendation
+- FR-15 Reporting
 
-2. Copy JWT token from response.
-
-3. Add header:
-
-```http
-Authorization: Bearer <token>
-```
-
-4. Test protected endpoints.
-
----
-
-# 8. Backend Validation Checklist
-
-Verified APIs:
+## Integration Testing Performed
 
 - Authentication
 - Assets
+- Alerts
+- Telemetry
 - Reports
-- Network Analytics
 - Audit Logs
+- Network Health
+- Network Utilization
+- Heatmap
+- Survey Comparison
+- AP Placement
 
-Validation Areas:
+## Demonstration Performed
 
-- Authentication
-- Authorization
-- Database Connectivity
-- Error Handling
-- JSON Responses
-- JWT Token Validation
+- User Login and JWT Authentication
+- Asset Retrieval and Management
+- Alert Management
+- Telemetry Retrieval
+- Network Health Analytics
+- Network Utilization Analytics
+- Heatmap Analytics
+- Survey Comparison Analytics
+- AP Placement Analytics
+- Reporting APIs
 - Audit Logging
 
 ---
 
-# 9. Frontend Integration Checklist
+# 8. Frontend Integration Checklist
 
-- Login screen connected to login API
-- JWT stored securely
-- Authorization header sent with requests
-- Dashboard connected to backend APIs
-- Assets screen connected
-- Reports screen connected
-- Network analytics connected
-- Audit logs connected
-- Error messages displayed correctly
-- End-to-end testing completed
+Phase 1
+- Login
+- Assets
+- Alerts
+
+Phase 2
+- Telemetry
+- Network Health
+- Network Utilization
+
+Phase 3
+- Reports
+- Audit Logs
+
+Phase 4
+- Heatmap
+- Survey Comparison
+- AP Placement
+
+Use:
+
+Authorization: Bearer <token>
 
 ---
 
-# 10. Security Controls
+# 9. Security Controls
 
 - JWT Authentication
 - Role-Based Authorization
 - Input Validation
 - Prepared Statements
+- Rate Limiting
 - Audit Logging
-- Rate Limiting Middleware
-- Secure Password Hashing
+- API Key Validation
+- Password Hashing
 
 ---
 
-# 11. Testing
-
-## Connection Test
-
-```bash
-php test_connection.php
-```
-
-## Autoload Test
-
-```bash
-php test_autoload.php
-```
-
-## API Testing
-
-Recommended Tool:
-
-- Postman
-
-Test:
-
-- Login
-- Assets
-- Telemetry
-- Alerts
-- Reports
-- Network Analytics
-- Audit Logs
-
----
-
-# 12. Team Responsibilities
+# 10.Team Responsibilities
 
 ## System Requirements Lead
 
-- Gather, analyze, and document functional and non-functional requirements.
-- Develop and maintain the Software Requirements Specification (SRS).
+- Lead team in Gathering, analysing, and document system requirements.
+- Lead team in developing and maintaining the Software Requirements Specification (SRS).
 - Create use cases, user stories, and requirements traceability documentation.
 - Validate requirements with stakeholders and support development and testing teams.
 
 ## Frontend Requirements Lead
 
+- Lead team in Gathering, analysing, and documenting functional requirements.
 - UI Development
 - API Integration
 - End-to-End Testing
@@ -409,6 +337,7 @@ Test:
 
 ## Backend Requirements Lead
 
+- Lead team in Gathering, analysing, and documenting backend functional requirements.
 - API Services development
 - Authentication
 - Database Development
@@ -424,6 +353,23 @@ Test:
 
 ---
 
-# 13. License
+# 11. Current Status
 
-# Note: This is Academic SFWE504 Team 2 Project 
+- Backend Development Complete
+- Backend Integration Testing Complete
+- Authentication Tested
+- Assets Tested
+- Alerts Tested
+- Telemetry Tested
+- Reports Tested
+- Network Analytics Tested
+- Audit Logging Verified
+- Frontend Integration In Progress
+- End-to-End Testing Pending
+- Final Deployment Pending
+
+---
+
+# 12. License
+
+Developed as part of the SFWE 504 Software Engineering course by Team 2.
